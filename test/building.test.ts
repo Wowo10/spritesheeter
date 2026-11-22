@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { BUILDING_ROWS, buildingAnimations } from '../src/anim/building-anims';
 import { MaterialLibrary } from '../src/render/materials';
 import { applyBuildingPose, buildBuilding, disposeBuilding, type Building } from '../src/unit/building';
-import { buildingLayout, DEFAULT_BUILDING, randomBuilding, ROOFS, styleBuilding, type BuildingParams } from '../src/unit/building-params';
+import { buildingLayout, DEFAULT_BUILDING, randomBuilding, ROOFS, STYLES, styleBuilding, type BuildingParams } from '../src/unit/building-params';
 
 const mats = new MaterialLibrary();
 const anims = buildingAnimations();
@@ -46,6 +46,8 @@ const visibleNamed = (b: Building, name: string) => {
 };
 const litWindows = (b: Building) => b.lights.filter((l) => shown(l.pane)).length;
 
+const ALL_TRIMMINGS = { spikes: true, bones: true, graves: true, portico: true, palisade: true, vines: true, pylons: true };
+
 /** Every knob at both ends, on a few seeds. */
 const EXTREMES: BuildingParams[] = SEEDS.slice(0, 8).flatMap((seed) => [
   { ...DEFAULT_BUILDING, seed, blocks: 5, floors: 4 },
@@ -56,6 +58,8 @@ const EXTREMES: BuildingParams[] = SEEDS.slice(0, 8).flatMap((seed) => [
   ...(['spire', 'dome', 'stepped', 'broken'] as const).map((roof) => ({ ...DEFAULT_BUILDING, seed, blocks: 5, floors: 4, roof, spikes: true })),
   { ...styleBuilding({ ...DEFAULT_BUILDING, seed, blocks: 5, floors: 4 }, 'undead'), spikes: true, bones: true, graves: true, portico: true },
   { ...DEFAULT_BUILDING, seed, blocks: 1, floors: 1, size: 1.05, graves: true, bones: true, portico: true, banner: false, spikes: true },
+  ...(['orc', 'elf', 'crystal'] as const).map((style) => ({ ...styleBuilding({ ...DEFAULT_BUILDING, seed, blocks: 5, floors: 4, size: 1.05 }, style), ...ALL_TRIMMINGS })),
+  ...(['hide', 'leaf', 'crystal'] as const).map((roof) => ({ ...DEFAULT_BUILDING, seed, blocks: 5, floors: 4, roof, size: 1.05 })),
 ]);
 const ALL = [...SEEDS.map(randomBuilding), ...EXTREMES];
 
@@ -178,6 +182,42 @@ describe('building styles', () => {
       const there = styleBuilding(styleBuilding(p, 'undead'), 'town');
       if (p.style === 'town') expect(there).toEqual(p);
       expect(styleBuilding(there, 'undead')).toEqual(styleBuilding(p, 'undead'));
+    }
+  });
+
+  it('gives each style its own roofs', () => {
+    const roofsOf = (style: (typeof STYLES)[number]) =>
+      new Set(SEEDS.flatMap((seed) => buildingLayout(styleBuilding({ ...DEFAULT_BUILDING, seed, blocks: 5 }, style)).blocks.map((b) => b.roof)));
+    expect(roofsOf('orc')).toContain('hide');
+    expect(roofsOf('elf')).toContain('leaf');
+    expect(roofsOf('crystal')).toContain('crystal');
+    expect(roofsOf('town')).not.toContain('hide');
+  });
+
+  it('comes up in every style among the random ones', () => {
+    const styles = new Set(SEEDS.concat(SEEDS.map((s) => s + 1)).map((seed) => randomBuilding(seed).style));
+    expect([...styles].sort()).toEqual([...STYLES].sort());
+  });
+
+  it('puts the yard on clear ground, which comes up first', () => {
+    for (const seed of SEEDS.slice(0, 10)) {
+      const p = { ...DEFAULT_BUILDING, seed, palisade: true, pylons: true };
+      const { blocks, palisade, pylons } = buildingLayout(p);
+      expect(palisade.length, `seed ${seed}`).toBeGreaterThan(10);
+      expect(pylons.length, `seed ${seed}`).toBeGreaterThan(1);
+      for (const [x, z] of [...palisade, ...pylons]) expect(blocks.some((b) => Math.abs(x - b.x) < b.w / 2 && Math.abs(z - b.z) < b.d / 2)).toBe(false);
+      posed(p, 'build', 0, (b) => expect(b.yard.some(shown)).toBe(false));
+      posed(p, 'build', 0.3, (b) => expect(b.yard.every(shown)).toBe(true));
+    }
+  });
+
+  it('floats its crystals seamlessly round the loop', () => {
+    const p = { ...DEFAULT_BUILDING, roof: 'crystal' as const, pylons: true };
+    for (const name of ['idle', 'work']) {
+      const at = (t: number) => posed(p, name, t, (b) => b.floaters.map((f) => [f.obj.position.y.toFixed(4), (f.obj.rotation.y % (Math.PI / 2)).toFixed(4)]));
+      expect(at(0).length).toBeGreaterThan(2);
+      expect(at(1)).toEqual(at(0));
+      expect(at(0.25)).not.toEqual(at(0));
     }
   });
 

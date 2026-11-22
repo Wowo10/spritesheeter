@@ -5,23 +5,26 @@ import { MAGIC_RAMPS, type RampName } from '../render/palette';
  * gable: two slopes meeting at a ridge along the block's long side; hip: sloping on all four
  * sides to a point; flat: a flat top behind a crenellated parapet; spire: a tall, steep point;
  * dome: a rounded cap; stepped: shrinking tiers, a ziggurat; broken: a gable fallen in, rafters
- * showing through. 'mixed' lets each block pick, as its style would.
+ * showing through; hide: a tent of skins over poles; leaf: a crown of foliage; crystal: a
+ * glowing crystal floating over a flat cap. 'mixed' lets each block pick, as its style would.
  */
-export const ROOFS = ['mixed', 'gable', 'hip', 'flat', 'spire', 'dome', 'stepped', 'broken'] as const;
+export const ROOFS = ['mixed', 'gable', 'hip', 'flat', 'spire', 'dome', 'stepped', 'broken', 'hide', 'leaf', 'crystal'] as const;
 export type Roof = (typeof ROOFS)[number];
 export type BlockRoof = Exclude<Roof, 'mixed'>;
 
 /**
  * town: houses, halls and keeps; undead: crypts, spires and ziggurats, that rise in soul light
- * rather than inside scaffolding, and smoke ghostly.
+ * rather than inside scaffolding, and smoke ghostly; orc: hide tents and spiked forts behind
+ * palisades, smoking black; elf: slender halls under leaves and domes, overgrown with vines;
+ * crystal: gold shells under domes and floating crystals, lit by strips of light.
  */
-export const STYLES = ['town', 'undead'] as const;
+export const STYLES = ['town', 'undead', 'orc', 'elf', 'crystal'] as const;
 export type Style = (typeof STYLES)[number];
 
-export const WALL_RAMPS: RampName[] = ['bone', 'paleSkin', 'fur', 'wood', 'tawny', 'leather', 'rotSkin', 'blackSteel'];
+export const WALL_RAMPS: RampName[] = ['bone', 'paleSkin', 'fur', 'wood', 'tawny', 'leather', 'rotSkin', 'blackSteel', 'hair', 'rust', 'silver', 'gold'];
 /** Plinth, corner posts, beams, window frames and chimneys. */
-export const TRIM_RAMPS: RampName[] = ['wood', 'hair', 'leather', 'fur', 'dark', 'bone', 'blackSteel'];
-export const ROOF_RAMPS: RampName[] = ['red', 'team', 'tawny', 'dark', 'wood', 'scales', 'blue', 'fur', 'purple', 'blackSteel'];
+export const TRIM_RAMPS: RampName[] = ['wood', 'hair', 'leather', 'fur', 'dark', 'bone', 'blackSteel', 'rust', 'gold', 'verdigris', 'silver', 'blue'];
+export const ROOF_RAMPS: RampName[] = ['red', 'team', 'tawny', 'dark', 'wood', 'scales', 'blue', 'fur', 'purple', 'blackSteel', 'leather', 'green', 'verdigris', 'gold', 'silver', 'hair'];
 /** What shines through the windows; these ramps glow. */
 export const LIGHT_RAMPS: RampName[] = MAGIC_RAMPS;
 
@@ -53,6 +56,12 @@ export interface BuildingParams {
   graves: boolean;
   /** Columns and a lintel framing the door. */
   portico: boolean;
+  /** A ring of sharpened stakes around it. */
+  palisade: boolean;
+  /** Vines climbing the walls. */
+  vines: boolean;
+  /** Obelisks around it, a crystal floating over each. */
+  pylons: boolean;
   /** A band of the team colour on every roof, whatever the roof's own colour, to tell whose it is. */
   teamRoof: boolean;
 }
@@ -107,7 +116,20 @@ export interface Layout {
   doorSize: [w: number, h: number];
   /** Headstones: where they stand, and which way they face, in degrees. */
   graves: [x: number, z: number, turn: number][];
+  /** Stakes of the palisade, and how tall each is. */
+  palisade: [x: number, z: number, h: number][];
+  /** Obelisks: where they stand. */
+  pylons: [x: number, z: number][];
 }
+
+/** Window width and height per unit of size: small and square for orcs, tall for elves, strips of light for crystal. */
+const WINDOW_SIZES: Record<Style, [number, number]> = {
+  town: [0.3, 0.42],
+  undead: [0.3, 0.42],
+  orc: [0.26, 0.26],
+  elf: [0.22, 0.55],
+  crystal: [0.5, 0.13],
+};
 
 /** Storey height per unit of size, in world units: a door just shorter than a unit on foot. */
 const FLOOR = 1.05;
@@ -160,12 +182,71 @@ export function buildingLayout(p: BuildingParams): Layout {
     b.z -= cz;
   }
 
-  const window: [number, number] = [0.3 * S, 0.42 * S];
+  const [ww, wh] = WINDOW_SIZES[p.style] ?? WINDOW_SIZES.town;
+  const window: [number, number] = [ww * S, wh * S];
   const doorSize: [number, number] = [0.55 * S, 0.85 * S];
   const door = placeDoor(blocks, doorSize[0]);
   blocks.forEach((b, i) => (b.windows = placeWindows(p, blocks, i, floorH, window, door)));
   const bannerOn = blocks.reduce((best, b, i) => (b.height + b.rise > blocks[best].height + blocks[best].rise ? i : best), 0);
-  return { blocks, door, bannerOn, floorH, window, doorSize, graves: p.graves ? placeGraves(p, blocks, door) : [] };
+  return {
+    blocks,
+    door,
+    bannerOn,
+    floorH,
+    window,
+    doorSize,
+    graves: p.graves ? placeGraves(p, blocks, door) : [],
+    palisade: p.palisade ? placePalisade(p, blocks, door) : [],
+    pylons: p.pylons ? placePylons(p, blocks, door) : [],
+  };
+}
+
+/** Where the front door is, on the ground, in the building's frame. */
+function doorPoint(blocks: Block[], door: Opening): [number, number] {
+  const main = blocks[0];
+  const [nx, nz] = NORMALS[door.side];
+  return [main.x + nx * (main.w / 2) + (nx === 0 ? door.along : 0), main.z + nz * (main.d / 2) + (nz === 0 ? door.along : 0)];
+}
+
+/** Clear of every block by `margin`, and of the door's way out. */
+function clearGround(x: number, z: number, blocks: Block[], margin: number, doorAt: [number, number], doorGap: number): boolean {
+  if (blocks.some((b) => Math.abs(x - b.x) < b.w / 2 + margin && Math.abs(z - b.z) < b.d / 2 + margin)) return false;
+  return Math.hypot(x - doorAt[0], z - doorAt[1]) >= doorGap;
+}
+
+/** Stakes close together on a ring around the footprint, a gap left before the door. */
+function placePalisade(p: BuildingParams, blocks: Block[], door: Opening): [number, number, number][] {
+  const S = p.size;
+  const doorAt = doorPoint(blocks, door);
+  const r = 2.6 * S;
+  const n = 44;
+  const out: [number, number, number][] = [];
+  for (let k = 0; k < n; k++) {
+    const a = (k / n) * 2 * Math.PI;
+    const [x, z] = [r * Math.sin(a), r * Math.cos(a)];
+    if (!clearGround(x, z, blocks, 0.25 * S, doorAt, 1.2 * S)) continue;
+    out.push([x, z, (0.5 + 0.2 * hash01(p.seed, 51, k)) * S]);
+  }
+  return out;
+}
+
+/** Two to four obelisks on the ground around it, spread out. */
+function placePylons(p: BuildingParams, blocks: Block[], door: Opening): [number, number][] {
+  const S = p.size;
+  const doorAt = doorPoint(blocks, door);
+  const r = 2.4 * S;
+  const n = 12;
+  const out: [number, number][] = [];
+  const start = Math.floor(hash01(p.seed, 61) * n);
+  for (let j = 0; j < n && out.length < 4; j++) {
+    const k = (start + j) % n;
+    const a = (k / n) * 2 * Math.PI;
+    const [x, z] = [r * Math.sin(a), r * Math.cos(a)];
+    if (!clearGround(x, z, blocks, 0.3 * S, doorAt, 1.1 * S)) continue;
+    if (out.some(([ox, oz]) => Math.hypot(x - ox, z - oz) < 1.6 * S)) continue;
+    out.push([x, z]);
+  }
+  return out;
 }
 
 /** Grave spots on two rings around the footprint, kept by a hash, clear of the blocks and the door. */
@@ -213,15 +294,22 @@ function makeBlock(rng: Rng, p: BuildingParams, b: Draft): Block {
 }
 
 /** Roofs a chimney goes through. */
-const CHIMNEY_ROOFS: BlockRoof[] = ['gable', 'hip', 'broken'];
+const CHIMNEY_ROOFS: BlockRoof[] = ['gable', 'hip', 'broken', 'hide'];
+
+/** Each style's roofs for `mixed`, with their odds: for towers, and for the rest. */
+const MIXED_ROOFS: Record<Style, [tower: [BlockRoof, number][], other: [BlockRoof, number][]]> = {
+  town: [[['hip', 0.55], ['flat', 0.45]], [['gable', 0.55], ['hip', 0.3], ['flat', 0.15]]],
+  undead: [[['spire', 0.7], ['flat', 0.3]], [['stepped', 0.3], ['broken', 0.25], ['flat', 0.2], ['spire', 0.15], ['dome', 0.1]]],
+  orc: [[['flat', 0.6], ['hide', 0.4]], [['hide', 0.55], ['flat', 0.3], ['broken', 0.15]]],
+  elf: [[['spire', 0.6], ['leaf', 0.4]], [['leaf', 0.45], ['dome', 0.25], ['spire', 0.15], ['hip', 0.15]]],
+  crystal: [[['crystal', 0.6], ['dome', 0.4]], [['dome', 0.4], ['crystal', 0.35], ['flat', 0.25]]],
+};
 
 function mixedRoof(style: Style, tower: boolean, draw: number): BlockRoof {
-  if (style === 'undead') {
-    if (tower) return draw < 0.7 ? 'spire' : 'flat';
-    return draw < 0.3 ? 'stepped' : draw < 0.55 ? 'broken' : draw < 0.75 ? 'flat' : draw < 0.9 ? 'spire' : 'dome';
-  }
-  if (tower) return draw < 0.55 ? 'hip' : 'flat';
-  return draw < 0.55 ? 'gable' : draw < 0.85 ? 'hip' : 'flat';
+  const odds = (MIXED_ROOFS[style] ?? MIXED_ROOFS.town)[tower ? 0 : 1];
+  let acc = 0;
+  for (const [roof, odd] of odds) if (draw < (acc += odd)) return roof;
+  return odds[odds.length - 1][0];
 }
 
 /** How far a roof rises above the walls. */
@@ -233,13 +321,19 @@ function roofRise(roof: BlockRoof, span: number, tower: boolean, S: number): num
     case 'broken':
       return 0.5 * span;
     case 'spire':
-      return Math.min((tower ? 1.6 : 1.1) * span, 1.7 * S);
+      return Math.min((tower ? 1.6 : 1.1) * span, 1.6 * S);
     case 'dome':
       return Math.min(0.5 * span, 1.0 * S);
     case 'stepped':
       return Math.min(0.35 * span, 0.65 * S);
     case 'hip':
       return tower ? Math.min(1.1 * span, 1.3 * S) : 0.55 * span;
+    case 'hide':
+      return Math.min(0.75 * span, 1.25 * S);
+    case 'leaf':
+      return Math.min(0.6 * span, 1.0 * S);
+    case 'crystal':
+      return Math.min((tower ? 1.0 : 0.7) * span, 1.15 * S);
   }
 }
 
@@ -371,17 +465,58 @@ export const DEFAULT_BUILDING: BuildingParams = {
   bones: false,
   graves: false,
   portico: false,
+  palisade: false,
+  vines: false,
+  pylons: false,
   teamRoof: true,
 };
 
-const UNDEAD_WALLS: RampName[] = ['bone', 'fur', 'rotSkin', 'blackSteel', 'paleSkin'];
-const UNDEAD_ROOFS: RampName[] = ['purple', 'dark', 'blackSteel', 'scales', 'fur', 'team'];
-const UNDEAD_LIGHTS: RampName[] = ['venom', 'venom', 'arcane', 'arcane', 'fire'];
+/** What a style brings when it's picked: its colours, and the odds of each trimming. */
+interface StyleLook {
+  walls: RampName[];
+  trim: RampName[];
+  roofs: RampName[];
+  lights: RampName[];
+  odds: Partial<Record<'spikes' | 'bones' | 'graves' | 'portico' | 'palisade' | 'vines' | 'pylons', number>>;
+}
+
+const LOOKS: Record<Exclude<Style, 'town'>, StyleLook> = {
+  undead: {
+    walls: ['bone', 'fur', 'rotSkin', 'blackSteel', 'paleSkin'],
+    trim: ['dark', 'blackSteel', 'bone', 'fur'],
+    roofs: ['purple', 'dark', 'blackSteel', 'scales', 'fur', 'team'],
+    lights: ['venom', 'venom', 'arcane', 'arcane', 'fire'],
+    odds: { spikes: 0.6, bones: 0.6, graves: 0.5, portico: 0.4 },
+  },
+  orc: {
+    walls: ['leather', 'hair', 'wood', 'rust'],
+    trim: ['rust', 'blackSteel', 'bone', 'dark'],
+    roofs: ['leather', 'tawny', 'fur', 'hair', 'red'],
+    lights: ['fire', 'fire', 'fire', 'venom'],
+    odds: { spikes: 0.7, bones: 0.5, palisade: 0.6 },
+  },
+  elf: {
+    walls: ['bone', 'paleSkin', 'wood', 'silver'],
+    trim: ['gold', 'verdigris', 'wood', 'silver'],
+    roofs: ['green', 'verdigris', 'scales', 'blue'],
+    lights: ['holy', 'holy', 'arcane', 'venom'],
+    odds: { vines: 0.7, portico: 0.5 },
+  },
+  crystal: {
+    walls: ['gold', 'silver', 'bone'],
+    trim: ['blue', 'gold', 'dark', 'silver'],
+    roofs: ['gold', 'blue', 'silver', 'purple'],
+    lights: ['arcane', 'arcane', 'holy', 'venom'],
+    odds: { pylons: 0.7, portico: 0.3 },
+  },
+};
+
+const NO_TRIMMINGS = { spikes: false, bones: false, graves: false, portico: false, palisade: false, vines: false, pylons: false };
 
 /**
  * The colours and trimmings of a style, for the seed: what a building of that style looks like
  * when it's first picked. Drawn from their own stream, so a style looks the same for a seed
- * however it was reached.
+ * however it was reached. Roofs go back to what the style mixes.
  */
 export function styleBuilding(p: BuildingParams, style: Style): BuildingParams {
   const rng = mulberry32((p.seed ^ 0x2c1b3c6d) >>> 0);
@@ -389,21 +524,27 @@ export function styleBuilding(p: BuildingParams, style: Style): BuildingParams {
     const town = randomBuilding(p.seed);
     const { walls, trim, roofColor, light } = town.style === 'town' ? town : townColours(rng);
     const portico = town.style === 'town' ? town.portico : rng() < 0.15;
-    return { ...p, style, walls, trim, roofColor, light, spikes: false, bones: false, graves: false, portico };
+    const roof = town.style === 'town' ? town.roof : 'mixed';
+    return { ...p, ...NO_TRIMMINGS, style, roof, walls, trim, roofColor, light, portico };
   }
-  const walls = pick(rng, UNDEAD_WALLS);
-  return {
+  const look = LOOKS[style];
+  const walls = pick(rng, look.walls);
+  const out: BuildingParams = {
     ...p,
+    ...NO_TRIMMINGS,
     style,
+    roof: 'mixed',
     walls,
-    trim: pick(rng, ['dark', 'blackSteel', 'bone', 'fur'].filter((r) => r !== walls) as RampName[]),
-    roofColor: pick(rng, UNDEAD_ROOFS),
-    light: pick(rng, UNDEAD_LIGHTS),
-    spikes: rng() < 0.6,
-    bones: rng() < 0.6,
-    graves: rng() < 0.5,
-    portico: rng() < 0.4,
+    trim: pick(rng, look.trim.filter((r) => r !== walls)),
+    roofColor: pick(rng, look.roofs),
+    light: pick(rng, look.lights),
   };
+  // a draw for every trimming whatever the style, so each keeps its own
+  for (const key of Object.keys(NO_TRIMMINGS) as (keyof typeof NO_TRIMMINGS)[]) {
+    const draw = rng();
+    out[key] = draw < (look.odds[key] ?? 0);
+  }
+  return out;
 }
 
 function townColours(rng: Rng): Pick<BuildingParams, 'walls' | 'trim' | 'roofColor' | 'light'> {
@@ -427,7 +568,7 @@ export function randomBuilding(seed: number): BuildingParams {
     size: round2(range(rng, 0.9, 1.05)),
     blocks: pick(rng, [1, 2, 2, 3, 3, 4, 5]),
     floors: pick(rng, [1, 1, 2, 2, 2, 3, 4]),
-    roof: rng() < 0.7 ? 'mixed' : pick(rng, ROOFS.slice(1)),
+    roof: rng() < 0.7 ? 'mixed' : pick(rng, ['gable', 'hip', 'flat'] as Roof[]),
     windows: round2(range(rng, 0.35, 0.9)),
     chimneys: rng() < 0.75,
     banner: rng() < 0.6,
@@ -440,12 +581,16 @@ export function randomBuilding(seed: number): BuildingParams {
     bones: false,
     graves: false,
     portico: false,
+    palisade: false,
+    vines: false,
+    pylons: false,
     teamRoof: true,
   };
   // drawn after the rest, so the town houses are as they were
-  const undead = rng() < 0.3;
+  const styleDraw = rng();
   town.portico = rng() < 0.15;
-  return undead ? styleBuilding(town, 'undead') : town;
+  const style: Style = styleDraw < 0.22 ? 'undead' : styleDraw < 0.36 ? 'orc' : styleDraw < 0.5 ? 'elf' : styleDraw < 0.6 ? 'crystal' : 'town';
+  return style === 'town' ? town : styleBuilding(town, style);
 }
 
 function clampInt(n: number, min: number, max: number): number {

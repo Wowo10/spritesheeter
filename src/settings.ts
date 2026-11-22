@@ -11,7 +11,7 @@ import type { Downsample, Outline, Pinholes } from './render/postprocess';
 import { DEFAULT_SPRITE_SETTINGS, type SpriteSettings } from './render/spriteRenderer';
 import { kindDef, KINDS, type AnyParams, type Kind } from './subjects';
 import { BACKS, BARDINGS, BEAST_PRESETS, EARS, HORNS, WINGS, type BeastParams } from './unit/beast-params';
-import { DEFAULT_BUILDING, ROOFS, type BuildingParams } from './unit/building-params';
+import { DEFAULT_BUILDING, ROOFS, STYLES, type BuildingParams } from './unit/building-params';
 import { copyMounted, MOUNTED_PRESETS } from './unit/mounted';
 import { ARMORS, BEARDS, BODIES, CAPES, EAR_STYLES, FACES, GAITS, HAIR_STYLES, HAND_ITEMS, HELMETS, PRESETS, TEETH, type UnitParams } from './unit/params';
 import { VEHICLE_PRESETS, WEAPONS, type VehicleParams } from './unit/vehicle-params';
@@ -117,6 +117,7 @@ export const SHARE_CHOICES: Record<string, readonly unknown[]> = {
   'vehicle.weapon': WEAPONS,
   ...Object.fromEntries(['wood', 'metal', 'cloth', 'flame'].map((k) => [`vehicle.${k}`, RAMP_NAMES])),
   'building.roof': ROOFS,
+  'building.style': STYLES,
   ...Object.fromEntries(['walls', 'trim', 'roofColor', 'light'].map((k) => [`building.${k}`, RAMP_NAMES])),
   'sprite.frameSize': FRAME_SIZES,
   'sprite.outline': OUTLINES,

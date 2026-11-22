@@ -127,17 +127,22 @@ The stone and javelin a catapult or ballista shoots are on the [effects sheet](#
 
 ### Buildings
 
-With **type** set to `building`, the unit is a house, hall or keep. Buildings have **no presets**: every one is put together from random blocks, laid out by its **seed**. 🎲 **randomize** or a new seed gives a new building; the same seed always gives the same one.
+With **type** set to `building`, the unit is a house, hall or keep, or a crypt, spire or ziggurat of the undead. Buildings have **no presets**: every one is put together from random blocks, laid out by its **seed**. 🎲 **randomize** or a new seed gives a new building; the same seed always gives the same one.
 
-A main block goes down first, its front door facing the camera in the `S` column. More blocks are built flush against it and against each other: lower annexes along the walls, and narrow towers a storey taller at the corners. They never overlap, and the whole footprint stays small enough for a 128 px frame at the default **pixels / unit**. Each block gets a roof: a `gable` (two slopes and a ridge), a `hip` (sloping on all four sides, steep on towers) or `flat` (behind a crenellated parapet). You can then steer it:
+A main block goes down first, its front door facing the camera in the `S` column. More blocks are built flush against it and against each other: lower annexes along the walls, and narrow towers a storey taller at the corners. They never overlap, and the whole footprint stays small enough for a 128 px frame at the default **pixels / unit**. Each block gets a roof: a `gable` (two slopes and a ridge), a `hip` (sloping on all four sides, steep on towers), `flat` (behind a crenellated parapet), a tall `spire`, a `dome`, `stepped` tiers with a burning altar on top, or `broken` (a gable fallen in, rafters showing). You can then steer it:
 
+- **style:** `town` or `undead`. Picking one brings its colours and trimmings for the seed, which you can then change one by one. It also decides what `mixed` roofs pick: gables, hips and flat tops in town; spires, ziggurat steps, broken roofs, flat tops and domes for the undead. Undead buildings go up between pillars of soul light instead of scaffolding, and their chimneys give off wisps of their light instead of smoke. About a third of random seeds come up undead.
 - **size:** overall scale
 - **blocks:** how many blocks it tries to fit (1–5). Raising it adds blocks without moving the ones already there.
 - **storeys:** of the main block (1–4); annexes are as tall or lower, towers taller
-- **roof:** `mixed` lets each block pick, or make them all `gable`, `hip` or `flat`
+- **roof:** `mixed` lets each block pick, or make them all one of the roofs above
 - **windows:** how many of the places a window could go get one. None go where another block covers the wall.
 - **chimneys:** the main block always gets one on a sloped roof, other blocks now and then
 - **banner:** a team-coloured flag on the tallest roof
+- **spikes:** on the top corners of the walls, along ridges and on peaks
+- **skulls & tusks:** a band of skulls along the foot of the walls, and two bone tusks arching over the door
+- **graves:** headstones and crosses on clear ground around it; they come up first in `build`
+- **door columns:** columns, a lintel and a step framing the front door
 - **Colours:** walls, trim (plinth, corner posts, beams, window frames, chimneys), roof and light (what glows in the windows)
 
 Colours, storeys and roof styles never move the blocks, so you can tweak a layout you like.
@@ -147,7 +152,7 @@ Buildings fill only some of the rows:
 | Row | Building |
 |-----|----------|
 | `idle` | most windows lit, a few blinking on and off between frames; chimney smoke curling up, the flag stirring |
-| `build` | goes up from bare foundations: scaffolding, the walls rising inside it, then the roofs, the main block first. Plays once; the last frame is finished with the scaffolding gone. A game can also pick the frame by how far along the building is |
+| `build` | goes up from bare foundations: scaffolding (soul-light pillars for the undead), the walls rising inside it, then the roofs, the main block first. Plays once; the last frame is finished with the scaffolding gone. A game can also pick the frame by how far along the building is |
 | `work` | busy: every light on, smoke billowing out twice as fast, the front door open with light inside, the flag brisk |
 | `hit` | a jolt, the lights knocked out for a moment, then back as it was |
 | `death` | the lights go out, and the blocks crumble and lean over one after another, their roofs caving in, leaving rubble and wall stumps |

@@ -2,7 +2,7 @@ import type GUI from 'lil-gui';
 import type { Controller } from 'lil-gui';
 import { CLOTH_RAMPS, HIDE_RAMPS, MAGIC_RAMPS, METAL_RAMPS, RAMP_CHOICES, RAMP_LABELS, SKIN_CHOICES, type RampName } from '../render/palette';
 import { BACKS, BARDINGS, EARS, HORNS, WINGS, type BeastParams } from '../unit/beast-params';
-import { LIGHT_RAMPS, ROOF_RAMPS, ROOFS, TRIM_RAMPS, WALL_RAMPS, type BuildingParams } from '../unit/building-params';
+import { LIGHT_RAMPS, ROOF_RAMPS, ROOFS, STYLES, styleBuilding, TRIM_RAMPS, WALL_RAMPS, type BuildingParams } from '../unit/building-params';
 import { MOUNT_BARDINGS } from '../unit/mounted';
 import { ARMORS, BEARDS, BODIES, CAPES, EAR_STYLES, FACES, GAITS, HAIR_STYLES, HAND_ITEMS, HELMETS, TEETH, twoHanded, type HandItem, type UnitParams } from '../unit/params';
 import { WEAPONS, WOOD_RAMPS, type VehicleParams } from '../unit/vehicle-params';
@@ -165,7 +165,14 @@ export function vehicleControllers(v: VehicleParams, folder: GUI, onChange: () =
 }
 
 export function buildingControllers(p: BuildingParams, folder: GUI, onChange: () => void): Controller[] {
+  // a new style brings its own colours and trimmings, which can then be changed one by one
+  const style = folder.add(p, 'style', STYLES);
+  style.onFinishChange(() => {
+    Object.assign(p, styleBuilding(p, p.style));
+    controllers.forEach((c) => c.updateDisplay());
+  });
   const controllers = [
+    style,
     folder.add(p, 'size', 0.7, 1.3, 0.01),
     folder.add(p, 'blocks', 1, 5, 1),
     folder.add(p, 'floors', 1, 4, 1).name('storeys'),
@@ -177,6 +184,10 @@ export function buildingControllers(p: BuildingParams, folder: GUI, onChange: ()
     folder.add(p, 'windows', 0, 1, 0.05),
     folder.add(p, 'light', rampOptions(LIGHT_RAMPS)).name('light color'),
     folder.add(p, 'banner'),
+    folder.add(p, 'spikes'),
+    folder.add(p, 'bones').name('skulls & tusks'),
+    folder.add(p, 'graves'),
+    folder.add(p, 'portico').name('door columns'),
   ];
   controllers.forEach((c) => c.onFinishChange(onChange));
   return controllers;

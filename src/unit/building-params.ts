@@ -3,22 +3,32 @@ import { MAGIC_RAMPS, type RampName } from '../render/palette';
 
 /**
  * gable: two slopes meeting at a ridge along the block's long side; hip: sloping on all four
- * sides to a point; flat: a flat top behind a crenellated parapet. 'mixed' lets each block pick.
+ * sides to a point; flat: a flat top behind a crenellated parapet; spire: a tall, steep point;
+ * dome: a rounded cap; stepped: shrinking tiers, a ziggurat; broken: a gable fallen in, rafters
+ * showing through. 'mixed' lets each block pick, as its style would.
  */
-export const ROOFS = ['mixed', 'gable', 'hip', 'flat'] as const;
+export const ROOFS = ['mixed', 'gable', 'hip', 'flat', 'spire', 'dome', 'stepped', 'broken'] as const;
 export type Roof = (typeof ROOFS)[number];
 export type BlockRoof = Exclude<Roof, 'mixed'>;
 
-export const WALL_RAMPS: RampName[] = ['bone', 'paleSkin', 'fur', 'wood', 'tawny', 'leather'];
+/**
+ * town: houses, halls and keeps; undead: crypts, spires and ziggurats, that rise in soul light
+ * rather than inside scaffolding, and smoke ghostly.
+ */
+export const STYLES = ['town', 'undead'] as const;
+export type Style = (typeof STYLES)[number];
+
+export const WALL_RAMPS: RampName[] = ['bone', 'paleSkin', 'fur', 'wood', 'tawny', 'leather', 'rotSkin', 'blackSteel'];
 /** Plinth, corner posts, beams, window frames and chimneys. */
-export const TRIM_RAMPS: RampName[] = ['wood', 'hair', 'leather', 'fur', 'dark', 'bone'];
-export const ROOF_RAMPS: RampName[] = ['red', 'team', 'tawny', 'dark', 'wood', 'scales', 'blue', 'fur'];
+export const TRIM_RAMPS: RampName[] = ['wood', 'hair', 'leather', 'fur', 'dark', 'bone', 'blackSteel'];
+export const ROOF_RAMPS: RampName[] = ['red', 'team', 'tawny', 'dark', 'wood', 'scales', 'blue', 'fur', 'purple', 'blackSteel'];
 /** What shines through the windows; these ramps glow. */
 export const LIGHT_RAMPS: RampName[] = MAGIC_RAMPS;
 
 /** No presets: the seed lays out the blocks, and these steer it. */
 export interface BuildingParams {
   seed: number;
+  style: Style;
   /** Overall scale. */
   size: number;
   /** How many blocks it tries to put together; fewer when they don't fit. */
@@ -35,6 +45,14 @@ export interface BuildingParams {
   trim: RampName;
   roofColor: RampName;
   light: RampName;
+  /** Spikes on the corners, along ridges and on peaks. */
+  spikes: boolean;
+  /** A band of skulls under the eaves, and bone tusks arching over the door. */
+  bones: boolean;
+  /** Headstones on the ground around it. */
+  graves: boolean;
+  /** Columns and a lintel framing the door. */
+  portico: boolean;
 }
 
 export const MAX_FLOORS = 4;
@@ -85,6 +103,8 @@ export interface Layout {
   floorH: number;
   window: [w: number, h: number];
   doorSize: [w: number, h: number];
+  /** Headstones: where they stand, and which way they face, in degrees. */
+  graves: [x: number, z: number, turn: number][];
 }
 
 /** Storey height per unit of size, in world units: a door just shorter than a unit on foot. */
@@ -143,7 +163,31 @@ export function buildingLayout(p: BuildingParams): Layout {
   const door = placeDoor(blocks, doorSize[0]);
   blocks.forEach((b, i) => (b.windows = placeWindows(p, blocks, i, floorH, window, door)));
   const bannerOn = blocks.reduce((best, b, i) => (b.height + b.rise > blocks[best].height + blocks[best].rise ? i : best), 0);
-  return { blocks, door, bannerOn, floorH, window, doorSize };
+  return { blocks, door, bannerOn, floorH, window, doorSize, graves: p.graves ? placeGraves(p, blocks, door) : [] };
+}
+
+/** Grave spots on two rings around the footprint, kept by a hash, clear of the blocks and the door. */
+function placeGraves(p: BuildingParams, blocks: Block[], door: Opening): [number, number, number][] {
+  const S = p.size;
+  const main = blocks[0];
+  const [nx, nz] = NORMALS[door.side];
+  const doorAt = [main.x + nx * (main.w / 2) + (nx === 0 ? door.along : 0), main.z + nz * (main.d / 2) + (nz === 0 ? door.along : 0)];
+  const out: [number, number, number][] = [];
+  const margin = 0.35 * S;
+  for (const [ring, r] of [2.3 * S, 2.7 * S].entries()) {
+    const n = 20;
+    for (let k = 0; k < n && out.length < 9; k++) {
+      const a = ((k + 0.5 * ring) / n) * 2 * Math.PI;
+      const [x, z] = [r * Math.sin(a), r * Math.cos(a)];
+      if (hash01(p.seed, 31, ring, k) >= 0.45) continue;
+      if (blocks.some((b) => Math.abs(x - b.x) < b.w / 2 + margin && Math.abs(z - b.z) < b.d / 2 + margin)) continue;
+      if (Math.hypot(x - doorAt[0], z - doorAt[1]) < 1.1 * S) continue;
+      if (out.some(([ox, oz]) => Math.hypot(x - ox, z - oz) < 0.5 * S)) continue;
+      // facing out, give or take
+      out.push([x, z, (a * 180) / Math.PI + 30 * (hash01(p.seed, 32, ring, k) - 0.5)]);
+    }
+  }
+  return out;
 }
 
 type Draft = Pick<Block, 'x' | 'z' | 'w' | 'd' | 'floors' | 'tower' | 'parent'>;
@@ -152,19 +196,49 @@ type Draft = Pick<Block, 'x' | 'z' | 'w' | 'd' | 'floors' | 'tower' | 'parent'>;
 function makeBlock(rng: Rng, p: BuildingParams, b: Draft): Block {
   const [roofDraw, chimneyDraw, alongDraw, sideDraw] = [rng(), rng(), rng(), rng()];
   const S = p.size;
-  const mixed: BlockRoof = b.tower ? (roofDraw < 0.55 ? 'hip' : 'flat') : roofDraw < 0.55 ? 'gable' : roofDraw < 0.85 ? 'hip' : 'flat';
-  const roof = p.roof === 'mixed' ? mixed : p.roof;
+  const roof = p.roof === 'mixed' ? mixedRoof(p.style, b.tower, roofDraw) : p.roof;
   const span = Math.min(b.w, b.d);
-  const rise = roof === 'flat' ? 0.25 * S : roof === 'gable' ? 0.5 * span : b.tower ? Math.min(1.1 * span, 1.3 * S) : 0.55 * span;
+  const rise = roofRise(roof, span, b.tower, S);
   const block: Block = { ...b, height: b.floors * FLOOR * S, roof, rise, windows: [] };
   // the main block always smokes; others now and then
-  if (p.chimneys && roof !== 'flat' && !b.tower && (b.parent < 0 || chimneyDraw < 0.4)) {
+  if (p.chimneys && CHIMNEY_ROOFS.includes(roof) && !b.tower && (b.parent < 0 || chimneyDraw < 0.4)) {
     const along = (alongDraw < 0.5 ? -1 : 1) * 0.28;
     const off = (sideDraw - 0.5) * 0.2;
     // along the ridge, or off the middle of a hip roof
     block.chimney = b.w >= b.d ? [along * b.w, off * b.d] : [off * b.w, along * b.d];
   }
   return block;
+}
+
+/** Roofs a chimney goes through. */
+const CHIMNEY_ROOFS: BlockRoof[] = ['gable', 'hip', 'broken'];
+
+function mixedRoof(style: Style, tower: boolean, draw: number): BlockRoof {
+  if (style === 'undead') {
+    if (tower) return draw < 0.7 ? 'spire' : 'flat';
+    return draw < 0.3 ? 'stepped' : draw < 0.55 ? 'broken' : draw < 0.75 ? 'flat' : draw < 0.9 ? 'spire' : 'dome';
+  }
+  if (tower) return draw < 0.55 ? 'hip' : 'flat';
+  return draw < 0.55 ? 'gable' : draw < 0.85 ? 'hip' : 'flat';
+}
+
+/** How far a roof rises above the walls. */
+function roofRise(roof: BlockRoof, span: number, tower: boolean, S: number): number {
+  switch (roof) {
+    case 'flat':
+      return 0.25 * S;
+    case 'gable':
+    case 'broken':
+      return 0.5 * span;
+    case 'spire':
+      return Math.min((tower ? 1.6 : 1.1) * span, 1.7 * S);
+    case 'dome':
+      return Math.min(0.5 * span, 1.0 * S);
+    case 'stepped':
+      return Math.min(0.35 * span, 0.65 * S);
+    case 'hip':
+      return tower ? Math.min(1.1 * span, 1.3 * S) : 0.55 * span;
+  }
 }
 
 /** A new block against a side of one already placed, from 8 random draws; null if there's no room. */
@@ -221,7 +295,7 @@ function extent(blocks: Pick<Block, 'x' | 'z' | 'w' | 'd'>[]): [number, number, 
 }
 
 /** The block (other than `self`) built against the wall at this point, and as high as `y`; covered walls get no openings. */
-function covered(blocks: Block[], self: number, side: Side, along: number, y: number): boolean {
+export function covered(blocks: Block[], self: number, side: Side, along: number, y: number): boolean {
   const b = blocks[self];
   const [nx, nz] = NORMALS[side];
   const out = 0.05;
@@ -279,6 +353,7 @@ export function hash01(...ints: number[]): number {
 
 export const DEFAULT_BUILDING: BuildingParams = {
   seed: 1,
+  style: 'town',
   size: 1,
   blocks: 3,
   floors: 2,
@@ -290,14 +365,62 @@ export const DEFAULT_BUILDING: BuildingParams = {
   trim: 'wood',
   roofColor: 'red',
   light: 'holy',
+  spikes: false,
+  bones: false,
+  graves: false,
+  portico: false,
 };
+
+const UNDEAD_WALLS: RampName[] = ['bone', 'fur', 'rotSkin', 'blackSteel', 'paleSkin'];
+const UNDEAD_ROOFS: RampName[] = ['purple', 'dark', 'blackSteel', 'scales', 'fur', 'team'];
+const UNDEAD_LIGHTS: RampName[] = ['venom', 'venom', 'arcane', 'arcane', 'fire'];
+
+/**
+ * The colours and trimmings of a style, for the seed: what a building of that style looks like
+ * when it's first picked. Drawn from their own stream, so a style looks the same for a seed
+ * however it was reached.
+ */
+export function styleBuilding(p: BuildingParams, style: Style): BuildingParams {
+  const rng = mulberry32((p.seed ^ 0x2c1b3c6d) >>> 0);
+  if (style === 'town') {
+    const town = randomBuilding(p.seed);
+    const { walls, trim, roofColor, light } = town.style === 'town' ? town : townColours(rng);
+    const portico = town.style === 'town' ? town.portico : rng() < 0.15;
+    return { ...p, style, walls, trim, roofColor, light, spikes: false, bones: false, graves: false, portico };
+  }
+  const walls = pick(rng, UNDEAD_WALLS);
+  return {
+    ...p,
+    style,
+    walls,
+    trim: pick(rng, ['dark', 'blackSteel', 'bone', 'fur'].filter((r) => r !== walls) as RampName[]),
+    roofColor: pick(rng, UNDEAD_ROOFS),
+    light: pick(rng, UNDEAD_LIGHTS),
+    spikes: rng() < 0.6,
+    bones: rng() < 0.6,
+    graves: rng() < 0.5,
+    portico: rng() < 0.4,
+  };
+}
+
+function townColours(rng: Rng): Pick<BuildingParams, 'walls' | 'trim' | 'roofColor' | 'light'> {
+  const walls = pick(rng, WALL_RAMPS.slice(0, 6));
+  return {
+    walls,
+    trim: pick(rng, TRIM_RAMPS.slice(0, 6).filter((r) => r !== walls)),
+    roofColor: pick(rng, ROOF_RAMPS.slice(0, 8)),
+    light: pick(rng, ['holy', 'holy', 'fire', 'fire', 'arcane', 'venom'] as RampName[]),
+  };
+}
 
 /** Everything from the seed: knobs and colours (the layout then comes from the seed too). */
 export function randomBuilding(seed: number): BuildingParams {
   const rng = mulberry32(seed);
-  const walls = pick(rng, WALL_RAMPS);
-  return {
+  // the town pools as they were, so a seed keeps the house it always had
+  const walls = pick(rng, WALL_RAMPS.slice(0, 6));
+  const town: BuildingParams = {
     seed,
+    style: 'town',
     size: round2(range(rng, 0.9, 1.05)),
     blocks: pick(rng, [1, 2, 2, 3, 3, 4, 5]),
     floors: pick(rng, [1, 1, 2, 2, 2, 3, 4]),
@@ -307,10 +430,18 @@ export function randomBuilding(seed: number): BuildingParams {
     banner: rng() < 0.6,
     walls,
     // trim that stands out from the walls
-    trim: pick(rng, TRIM_RAMPS.filter((r) => r !== walls)),
-    roofColor: pick(rng, ROOF_RAMPS),
+    trim: pick(rng, TRIM_RAMPS.slice(0, 6).filter((r) => r !== walls)),
+    roofColor: pick(rng, ROOF_RAMPS.slice(0, 8)),
     light: pick(rng, ['holy', 'holy', 'fire', 'fire', 'arcane', 'venom'] as RampName[]),
+    spikes: false,
+    bones: false,
+    graves: false,
+    portico: false,
   };
+  // drawn after the rest, so the town houses are as they were
+  const undead = rng() < 0.3;
+  town.portico = rng() < 0.15;
+  return undead ? styleBuilding(town, 'undead') : town;
 }
 
 function clampInt(n: number, min: number, max: number): number {

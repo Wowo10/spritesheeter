@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { BUILDING_ROWS, buildingAnimations } from '../src/anim/building-anims';
 import { MaterialLibrary } from '../src/render/materials';
 import { applyBuildingPose, buildBuilding, disposeBuilding, type Building } from '../src/unit/building';
-import { buildingLayout, DEFAULT_BUILDING, randomBuilding, ROOFS, type BuildingParams } from '../src/unit/building-params';
+import { buildingLayout, DEFAULT_BUILDING, randomBuilding, ROOFS, styleBuilding, type BuildingParams } from '../src/unit/building-params';
 
 const mats = new MaterialLibrary();
 const anims = buildingAnimations();
@@ -53,6 +53,9 @@ const EXTREMES: BuildingParams[] = SEEDS.slice(0, 8).flatMap((seed) => [
   { ...DEFAULT_BUILDING, seed, blocks: 5, floors: 4, windows: 1, roof: 'hip' },
   { ...DEFAULT_BUILDING, seed, blocks: 5, floors: 4, roof: 'gable' },
   { ...DEFAULT_BUILDING, seed, blocks: 5, floors: 4, roof: 'flat' },
+  ...(['spire', 'dome', 'stepped', 'broken'] as const).map((roof) => ({ ...DEFAULT_BUILDING, seed, blocks: 5, floors: 4, roof, spikes: true })),
+  { ...styleBuilding({ ...DEFAULT_BUILDING, seed, blocks: 5, floors: 4 }, 'undead'), spikes: true, bones: true, graves: true, portico: true },
+  { ...DEFAULT_BUILDING, seed, blocks: 1, floors: 1, size: 1.05, graves: true, bones: true, portico: true, banner: false, spikes: true },
 ]);
 const ALL = [...SEEDS.map(randomBuilding), ...EXTREMES];
 
@@ -148,6 +151,46 @@ describe('building model', () => {
       expect(visibleNamed(b, 'door')).toHaveLength(1);
       expect(visibleNamed(b, 'window').length).toBeGreaterThan(3);
     });
+  });
+});
+
+describe('building styles', () => {
+  it('keeps the town houses a seed always had', () => {
+    // the first draws are as they were before styles; only the undead and the portico come after
+    for (const seed of SEEDS) {
+      const p = randomBuilding(seed);
+      if (p.style === 'town') expect([p.spikes, p.bones, p.graves]).toEqual([false, false, false]);
+    }
+  });
+
+  it('makes some undead among the random ones, with their own roofs', () => {
+    const undead = SEEDS.map(randomBuilding).filter((p) => p.style === 'undead');
+    expect(undead.length).toBeGreaterThan(3);
+    expect(undead.length).toBeLessThan(SEEDS.length / 2);
+    const roofs = new Set(undead.flatMap((p) => buildingLayout({ ...p, blocks: 5 }).blocks.map((b) => b.roof)));
+    for (const r of ['spire', 'stepped', 'broken']) expect(roofs).toContain(r);
+    expect(roofs).not.toContain('gable');
+  });
+
+  it('switches style and back to the same colours', () => {
+    for (const seed of SEEDS.slice(0, 10)) {
+      const p = randomBuilding(seed);
+      const there = styleBuilding(styleBuilding(p, 'undead'), 'town');
+      if (p.style === 'town') expect(there).toEqual(p);
+      expect(styleBuilding(there, 'undead')).toEqual(styleBuilding(p, 'undead'));
+    }
+  });
+
+  it('puts graves on clear ground, which come up first', () => {
+    for (const seed of SEEDS.slice(0, 10)) {
+      const p = { ...DEFAULT_BUILDING, seed, graves: true };
+      const { blocks, graves } = buildingLayout(p);
+      expect(graves.length, `seed ${seed}`).toBeGreaterThan(0);
+      for (const [x, z] of graves) expect(blocks.some((b) => Math.abs(x - b.x) < b.w / 2 && Math.abs(z - b.z) < b.d / 2)).toBe(false);
+      posed(p, 'build', 0, (b) => expect(shown(b.graves)).toBe(false));
+      posed(p, 'build', 0.3, (b) => expect(shown(b.graves)).toBe(true));
+    }
+    expect(buildingLayout(DEFAULT_BUILDING).graves).toEqual([]);
   });
 });
 

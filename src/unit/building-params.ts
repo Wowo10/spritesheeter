@@ -53,6 +53,8 @@ export interface BuildingParams {
   graves: boolean;
   /** Columns and a lintel framing the door. */
   portico: boolean;
+  /** A band of the team colour on every roof, whatever the roof's own colour, to tell whose it is. */
+  teamRoof: boolean;
 }
 
 export const MAX_FLOORS = 4;
@@ -369,6 +371,7 @@ export const DEFAULT_BUILDING: BuildingParams = {
   bones: false,
   graves: false,
   portico: false,
+  teamRoof: true,
 };
 
 const UNDEAD_WALLS: RampName[] = ['bone', 'fur', 'rotSkin', 'blackSteel', 'paleSkin'];
@@ -437,6 +440,7 @@ export function randomBuilding(seed: number): BuildingParams {
     bones: false,
     graves: false,
     portico: false,
+    teamRoof: true,
   };
   // drawn after the rest, so the town houses are as they were
   const undead = rng() < 0.3;

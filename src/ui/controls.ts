@@ -188,6 +188,7 @@ export function buildingControllers(p: BuildingParams, folder: GUI, onChange: ()
     folder.add(p, 'bones').name('skulls & tusks'),
     folder.add(p, 'graves'),
     folder.add(p, 'portico').name('door columns'),
+    folder.add(p, 'teamRoof').name('team color on roof'),
   ];
   controllers.forEach((c) => c.onFinishChange(onChange));
   return controllers;

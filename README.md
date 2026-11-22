@@ -143,6 +143,7 @@ A main block goes down first, its front door facing the camera in the `S` column
 - **skulls & tusks:** a band of skulls along the foot of the walls, and two bone tusks arching over the door
 - **graves:** headstones and crosses on clear ground around it; they come up first in `build`
 - **door columns:** columns, a lintel and a step framing the front door
+- **team color on roof:** on by default. A band of the team colour on every roof, whatever the roof's own colour: along the eaves of gables, around the foot of hips, spires and domes, on the merlons of flat tops and the lips of stepped tiers
 - **Colours:** walls, trim (plinth, corner posts, beams, window frames, chimneys), roof and light (what glows in the windows)
 
 Colours, storeys and roof styles never move the blocks, so you can tweak a layout you like.

@@ -194,6 +194,33 @@ describe('building styles', () => {
   });
 });
 
+describe('team colour on the roof', () => {
+  const teamOnRoofs = (p: BuildingParams) =>
+    posed(p, 'idle', 0, (b) =>
+      b.blocks.map((r) => {
+        let found = false;
+        r.roof.traverse((o) => o instanceof Mesh && (o.material as { name: string }).name === 'team' && shown(o) && (found = true));
+        return found;
+      }),
+    );
+
+  it('shows on every roof, whatever its own colour', () => {
+    for (const roof of ROOFS) {
+      for (const seed of SEEDS.slice(0, 4)) {
+        const p = { ...DEFAULT_BUILDING, seed, roof, blocks: 4, roofColor: 'red' as const, banner: false };
+        expect(teamOnRoofs(p), `${roof}, seed ${seed}`).not.toContain(false);
+      }
+    }
+  });
+
+  it('can be left off', () => {
+    for (const roof of ROOFS) {
+      const p = { ...DEFAULT_BUILDING, roof, blocks: 4, roofColor: 'red' as const, banner: false, teamRoof: false };
+      expect(teamOnRoofs(p), roof).not.toContain(true);
+    }
+  });
+});
+
 describe('building animations', () => {
   it('fills only the building rows', () => {
     expect(anims.map((a) => a.name)).toEqual(BUILDING_ROWS);

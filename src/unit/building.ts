@@ -1,4 +1,4 @@
-import { ConeGeometry, ExtrudeGeometry, Group, IcosahedronGeometry, Mesh, Object3D, Shape, SphereGeometry, TorusGeometry } from 'three';
+import { ConeGeometry, CylinderGeometry, ExtrudeGeometry, Group, IcosahedronGeometry, Mesh, Object3D, Shape, SphereGeometry, TorusGeometry } from 'three';
 import type { BuildingPose } from '../anim/types';
 import type { DecayRecipe } from '../render/decay';
 import type { MaterialLibrary } from '../render/materials';
@@ -190,6 +190,7 @@ function buildRoof(b: PartBuilder, roof: Group, block: Block, p: BuildingParams,
     const geo = new ConeGeometry(Math.SQRT1_2, 1, 4, 1).rotateY(Math.PI / 4).translate(0, 0.5, 0);
     const [ow, od] = [w + o, d + o];
     b.mesh(roof, geo, p.roofColor).scale.set(ow, rise, od);
+    if (p.teamRoof) pyramidBand(b, roof, ow, od, rise, 0.2);
     // ribs down the corners
     for (const sx of [-1, 1]) {
       for (const sz of [-1, 1]) {
@@ -210,6 +211,10 @@ function buildRoof(b: PartBuilder, roof: Group, block: Block, p: BuildingParams,
     const [rw, rd] = [w / 2 + 0.04 * S, d / 2 + 0.04 * S];
     b.mesh(roof, new SphereGeometry(1, 14, 6, 0, 2 * Math.PI, 0, Math.PI / 2), p.roofColor).scale.set(rw, rise, rd);
     b.box(roof, p.trim, [w + 0.1 * S, 0.1 * S, d + 0.1 * S], [0, 0.05 * S, 0]);
+    if (p.teamRoof) {
+      const band = new SphereGeometry(1, 14, 2, 0, 2 * Math.PI, Math.PI / 2 - 0.45, 0.45);
+      b.mesh(roof, band, 'team').scale.set(rw * 1.03, rise * 1.03, rd * 1.03);
+    }
     if (!peak(rise - 0.05 * S) && !bannerHere) b.cylinder(roof, p.trim, 0.03 * S, 0.25 * S, [0, rise + 0.1 * S, 0], [0, 0, 0], 6);
     return (x, z) => rise * Math.sqrt(Math.max(0, 1 - (x / rw) ** 2 - (z / rd) ** 2));
   }
@@ -219,7 +224,7 @@ function buildRoof(b: PartBuilder, roof: Group, block: Block, p: BuildingParams,
     const th = rise / tiers.length;
     tiers.forEach(([tw, td], k) => {
       b.box(roof, p.roofColor, [tw, th, td], [0, th * (k + 0.5), 0]);
-      b.box(roof, p.trim, [tw + 0.04 * S, 0.05 * S, td + 0.04 * S], [0, th * (k + 1) - 0.025 * S, 0]);
+      b.box(roof, p.teamRoof ? 'team' : p.trim, [tw + 0.04 * S, 0.07 * S, td + 0.04 * S], [0, th * (k + 1) - 0.035 * S, 0]);
     });
     // an altar on top, its fire burning
     b.box(roof, 'dark', [0.3 * S, 0.18 * S, 0.3 * S], [0, rise + 0.09 * S, 0]);
@@ -242,6 +247,7 @@ function buildRoof(b: PartBuilder, roof: Group, block: Block, p: BuildingParams,
     const slope = Math.atan2(rise, half) / DEG;
     for (const side of [-1, 1]) {
       b.box(frame, p.roofColor, [Math.hypot(half, rise), 0.07 * S, len + 2 * o], [(side * half) / 2, rise / 2, 0], [0, 0, -side * slope]);
+      if (p.teamRoof) eaveBand(b, frame, side, half, rise, len + 2 * o, S);
     }
     b.box(frame, p.trim, [0.1 * S, 0.1 * S, len + 2 * o + 0.04 * S], [0, rise + 0.03 * S, 0]);
     if (p.spikes) for (const f of [-0.3, 0, 0.3]) spike(b, frame, p.trim, 0.05 * S, 0.3 * S, [0, rise + 0.06 * S, f * len]);
@@ -262,6 +268,7 @@ function buildRoof(b: PartBuilder, roof: Group, block: Block, p: BuildingParams,
     const geo = new ConeGeometry(Math.SQRT1_2, 1, 4, 1).rotateY(Math.PI / 4).translate(0, 0.5, 0);
     const [ow, od] = [w + 2 * o, d + 2 * o];
     b.mesh(roof, geo, p.roofColor).scale.set(ow, rise, od);
+    if (p.teamRoof) pyramidBand(b, roof, ow, od, rise, block.tower ? 0.2 : 0.3);
     if (!peak(rise - 0.05 * S) && block.tower) b.cylinder(roof, p.trim, 0.03 * S, 0.25 * S, [0, rise + 0.1 * S, 0], [0, 0, 0], 6);
     return (x, z) => rise * Math.max(0, 1 - Math.max(Math.abs(x) / (ow / 2), Math.abs(z) / (od / 2)));
   }
@@ -280,11 +287,30 @@ function buildRoof(b: PartBuilder, roof: Group, block: Block, p: BuildingParams,
       const a = (k - (n - 1) / 2) * (len / n);
       for (const s of [-1, 1]) {
         const off = (s * ((alongX ? d : w) - t)) / 2;
-        b.box(roof, p.walls, [alongX ? merlon : t, 0.16 * S, alongX ? t : merlon], alongX ? [a, rise + 0.08 * S, off] : [off, rise + 0.08 * S, a]);
+        b.box(roof, p.teamRoof ? 'team' : p.walls, [alongX ? merlon : t, 0.16 * S, alongX ? t : merlon], alongX ? [a, rise + 0.08 * S, off] : [off, rise + 0.08 * S, a]);
       }
     }
   }
   return () => rise;
+}
+
+/**
+ * A band of team colour around the foot of a pyramid roof `ow` by `od` and `rise` high, up to
+ * `f` of the way to the peak, just proud of the slopes.
+ */
+function pyramidBand(b: PartBuilder, roof: Group, ow: number, od: number, rise: number, f: number): void {
+  const geo = new CylinderGeometry(Math.SQRT1_2 * (1 - f), Math.SQRT1_2, f, 4, 1, true).rotateY(Math.PI / 4).translate(0, f / 2, 0);
+  b.mesh(roof, geo, 'team').scale.set(ow * 1.03, rise * 1.03, od * 1.03);
+}
+
+/** A strip of team colour along the eave of a gable slope, on the `side` half of `frame`. */
+function eaveBand(b: PartBuilder, frame: Group, side: number, half: number, rise: number, len: number, S: number): void {
+  const hyp = Math.hypot(half, rise);
+  const bw = Math.min(0.24 * S, 0.4 * hyp);
+  // from the middle of the slope toward its eave
+  const k = (hyp - bw) / 2 / hyp;
+  const slope = Math.atan2(rise, half) / DEG;
+  b.box(frame, 'team', [bw, 0.09 * S, len], [side * (half / 2 + half * k), rise / 2 - rise * k, 0], [0, 0, -side * slope]);
 }
 
 /** The tiers of a stepped roof, bottom first: their width and depth. */
@@ -318,7 +344,15 @@ function buildBrokenRoof(b: PartBuilder, roof: Group, block: Block, p: BuildingP
       // at least one hole, on the side that faces the camera
       const gone = hash01(p.seed, index, side + 1, k, 41) < 0.35 || (side === 1 && k === Math.floor(strips / 2));
       if (gone) b.box(frame, p.trim, [hyp, 0.06 * S, 0.06 * S], [(side * half) / 2, rise / 2, z], [0, 0, -side * slope]);
-      else b.box(frame, p.roofColor, [hyp, 0.07 * S, stripLen * 0.98], [(side * half) / 2, rise / 2, z], [0, 0, -side * slope]);
+      else {
+        b.box(frame, p.roofColor, [hyp, 0.07 * S, stripLen * 0.98], [(side * half) / 2, rise / 2, z], [0, 0, -side * slope]);
+        if (p.teamRoof) {
+          const band = new Group();
+          band.position.z = z;
+          frame.add(band);
+          eaveBand(b, band, side, half, rise, stripLen * 0.98, S);
+        }
+      }
     }
   }
   // the ridge, snapped

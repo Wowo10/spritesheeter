@@ -725,6 +725,14 @@ export function buildWeapon(b: PartBuilder, hand: Object3D, kind: WeaponItem, p:
       b.box(hand, 'steel', [0.16, 0.85, 0.15], [0, -0.57, 0]);
       b.cone(hand, 'steel', 0.1, 0.14, [0, -1.06, 0], [180, 45, 0]); // point
       break;
+    case 'katana':
+      // a slim, long blade: thinner than the greatsword's, with a round guard and a wrapped grip
+      b.box(hand, 'leather', [0.05, 0.34, 0.05], [0, 0.07, 0]);
+      b.box(hand, 'dark', [0.05, 0.1, 0.05], [0, 0.26, 0]); // pommel
+      b.cylinder(hand, 'gold', 0.1, 0.03, [0, -0.12, 0], undefined, 8); // tsuba
+      b.box(hand, 'steel', [0.045, 0.9, 0.085], [0, -0.58, 0]);
+      b.cone(hand, 'steel', 0.05, 0.12, [0, -1.09, 0], [180, 45, 0]); // point
+      break;
     case 'maul':
       b.box(hand, 'wood', [0.08, 1.1, 0.08], [0, -0.25, 0]);
       b.box(hand, p.metal, [0.3, 0.3, 0.48], [0, -0.85, 0]);

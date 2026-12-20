@@ -36,8 +36,8 @@ export function defaultSettings() {
   return {
     /** Which procedural generator is in use; each keeps its own settings. */
     kind: 'humanoid' as Kind,
-    preset: 'swordsman',
-    unit: { ...PRESETS.swordsman } as UnitParams,
+    preset: 'villager',
+    unit: { ...PRESETS.villager } as UnitParams,
     beast: { ...BEAST_PRESETS.wolf } as BeastParams,
     mounted: copyMounted(MOUNTED_PRESETS.knight),
     vehicle: { ...VEHICLE_PRESETS.catapult } as VehicleParams,

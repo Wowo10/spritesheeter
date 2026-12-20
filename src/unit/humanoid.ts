@@ -1,4 +1,4 @@
-import { CylinderGeometry, Group, IcosahedronGeometry, Mesh, Object3D, SphereGeometry } from 'three';
+import { CylinderGeometry, Group, IcosahedronGeometry, Mesh, Object3D } from 'three';
 import { JOINTS, type JointName, type Pose } from '../anim/types';
 import { markBody, type DecayRecipe } from '../render/decay';
 import type { MaterialLibrary } from '../render/materials';
@@ -8,6 +8,12 @@ import { bodyDims, handItems, itemKind, type Hand, type OrbItem, type ShieldItem
 import { buildBow, buildCape, buildCrossbow, buildMusket, buildPistol, buildFace, buildHelmet, buildOrb, buildQuiver, buildShield, buildWeapon, disposeTree, PartBuilder } from './parts';
 
 const DEG = Math.PI / 180;
+
+/** How far a hunchback is bent forward (degrees). */
+const STOOP = 32;
+/** With four arms, the first pair is flung out this much (degrees) and the second pair this much, so they don't merge. */
+const UPPER_SPLAY = 30;
+const LOWER_SPLAY = 8;
 
 /** Resting forearm pitch of a shield arm (shoulder + elbow in the stance pose). */
 const SHIELD_FOREARM_PITCH = 80;
@@ -33,6 +39,8 @@ export interface Humanoid {
   skull: { center: [number, number, number]; size: number };
   /** A second pair of arms, each joint copying one of the first pair's with the shoulder splayed out (degrees). */
   extraArms: { src: Group; dst: Group; splay: number }[];
+  /** How far the torso is bent forward (radians); the head and arms are turned back to make up for it. */
+  stoop: number;
 }
 
 interface Outfit {
@@ -94,7 +102,7 @@ export function buildHumanoid(p: UnitParams, mats: MaterialLibrary): Humanoid {
   const skeleton = p.body === 'skeleton';
   // a skeleton's bare limbs are thin bones
   const limb = (ramp: RampName) => (skeleton && ramp === p.skin ? 0.5 : 1);
-  const legless = p.body === 'ghost' || p.body === 'slime';
+  const legless = p.body === 'ghost';
   const items = handItems(p);
 
   const joints = Object.fromEntries(JOINTS.map((name) => [name, new Group()])) as Record<JointName, Group>;
@@ -117,13 +125,6 @@ export function buildHumanoid(p: UnitParams, mats: MaterialLibrary): Humanoid {
     const skirt = thigh * 0.95;
     b.taper(hips, o.torso, hipW * 0.6, hipW * 0.8, skirt, [0, 0.04 - skirt / 2, 0]).scale.z = torsoD / hipW;
   }
-  if (p.body === 'slime') {
-    // a blob of goo from the hips to the ground, a few drips on it
-    const r = hipW * 0.75;
-    const blob = b.mesh(hips, new SphereGeometry(r, 10, 8), p.skin, [0, -hipHeight * 0.45, 0]);
-    blob.scale.y = (hipHeight * 0.5) / r;
-    for (const [x, z] of [[0.6, 0.5], [-0.5, 0.6], [0.2, -0.7]]) b.cone(hips, p.skin, r * 0.15, r * 0.5, [x * r, -hipHeight * 0.68, z * r], [180, 0, 0]);
-  }
 
   link(hips, spine, [0, 0.06, 0]);
   if (skeleton && o.torso === p.skin) {
@@ -136,7 +137,13 @@ export function buildHumanoid(p: UnitParams, mats: MaterialLibrary): Humanoid {
     markBody(b.box(spine, o.torso, [torsoW, torsoLen * 0.55, torsoD], [0, torsoLen * 0.72, 0]));
   }
   if (!legless && !skeleton) b.box(spine, 'leather', [hipW * 0.92, 0.06, torsoD * 0.98], [0, 0.02, 0]); // belt
-  if (p.body === 'hunchback') markBody(b.mesh(spine, new SphereGeometry(torsoW * 0.45, 8, 6), o.torso, [0, torsoLen * 0.78, -torsoD * 0.42]));
+  if (p.body === 'hunchback') {
+    // a big lopsided hump of several lumps, so it doesn't read as one ball: a slab up the back, a
+    // knob on one shoulder blade in another colour, and a sloping base
+    markBody(b.box(spine, o.torso, [torsoW * 0.95, torsoLen * 0.6, torsoD * 0.95], [torsoW * 0.08, torsoLen * 0.82, -torsoD * 0.6], [-18, 0, 7]));
+    markBody(b.mesh(spine, new IcosahedronGeometry(torsoW * 0.42, 0), 'leather', [-torsoW * 0.2, torsoLen * 1.0, -torsoD * 0.75]));
+    markBody(b.box(spine, o.torso, [torsoW * 0.75, torsoLen * 0.45, torsoD * 0.8], [0, torsoLen * 0.45, -torsoD * 0.65], [-32, 0, 0]));
+  }
   if (p.body === 'golem') {
     for (const [x, y, r] of [[0.15, 0.7, 30], [-0.2, 0.45, -20], [0.05, 0.3, 60]]) b.box(spine, p.magic, [0.03, torsoLen * 0.3, 0.02], [x * torsoW, torsoLen * y, torsoD / 2 + 0.01], [0, 0, r]);
   }
@@ -180,7 +187,7 @@ export function buildHumanoid(p: UnitParams, mats: MaterialLibrary): Humanoid {
   b.box(load, 'leather', [torsoW * 0.3, 0.07, torsoD * 0.5], [0, torsoLen * 0.32, torsoD * 0.05]); // tied neck
 
   // a hunchback's head is thrust forward and down from the hump
-  link(spine, joints.head, p.body === 'hunchback' ? [0, torsoLen - 0.05, torsoD * 0.35] : [0, torsoLen, 0]);
+  link(spine, joints.head, p.body === 'hunchback' ? [0, torsoLen - 0.08, torsoD * 0.15] : [0, torsoLen, 0]);
   markBody(b.box(joints.head, p.skin, [head * 0.45, 0.06, head * 0.45], [0, 0.03, 0])); // neck
   const headCenter = 0.05 + head / 2;
   markBody(b.box(joints.head, p.skin, [head, head * 1.05, head], [0, headCenter, 0]));
@@ -270,17 +277,17 @@ export function buildHumanoid(p: UnitParams, mats: MaterialLibrary): Humanoid {
     for (const side of ['L', 'R'] as const) {
       const x = (side === 'L' ? 1 : -1) * (torsoW / 2 + armT / 2);
       const [shoulder, elbow, hand] = [new Group(), new Group(), new Group()];
-      link(spine, shoulder, [x, torsoLen * 0.5, 0]);
+      link(spine, shoulder, [x, torsoLen * 0.45, 0]);
       buildArm(shoulder, elbow, hand, o.upperArm, o.forearm, p.skin);
       extraArms.push(
-        { src: joints[`shoulder${side}`], dst: shoulder, splay: 15 },
+        { src: joints[`shoulder${side}`], dst: shoulder, splay: LOWER_SPLAY },
         { src: joints[`elbow${side}`], dst: elbow, splay: 0 },
         { src: joints[`hand${side}`], dst: hand, splay: 0 },
       );
     }
   }
 
-  // a ghost's or a slime's legs are joints without meshes, so every pose still works on it
+  // a ghost's legs are joints without meshes, so every pose still works on it
   for (const side of ['L', 'R'] as const) {
     const x = (side === 'L' ? 1 : -1) * hipW * 0.24;
     const hip = joints[`hip${side}`];
@@ -332,7 +339,7 @@ export function buildHumanoid(p: UnitParams, mats: MaterialLibrary): Humanoid {
   }
 
   if (p.rusty) mats.rustMetal(root);
-  return { root, body, joints, hipHeight, fx, load, shadow, grips, muzzles, skull: { center: [0, headCenter, 0], size: head * 1.05 }, extraArms };
+  return { root, body, joints, hipHeight, fx, load, shadow, grips, muzzles, skull: { center: [0, headCenter, 0], size: head * 1.05 }, extraArms, stoop: p.body === 'hunchback' ? STOOP * DEG : 0 };
 }
 
 export function applyPose(unit: Humanoid, pose: Pose): void {
@@ -343,9 +350,21 @@ export function applyPose(unit: Humanoid, pose: Pose): void {
     j.rotation.set(-pitch * DEG, mirror * yaw * DEG, mirror * roll * DEG);
     j.position.copy(j.userData.rest);
   }
+  if (unit.stoop) {
+    // bent forward from the hips, the head lifted a little to look ahead and the arms hanging on down
+    unit.joints.spine.rotation.x += unit.stoop;
+    unit.joints.head.rotation.x -= unit.stoop * 0.5;
+    unit.joints.shoulderL.rotation.x -= unit.stoop * 0.7;
+    unit.joints.shoulderR.rotation.x -= unit.stoop * 0.7;
+  }
   for (const { src, dst, splay } of unit.extraArms) {
     dst.rotation.copy(src.rotation);
     dst.rotation.z += (src.name.endsWith('R') ? -1 : 1) * splay * DEG;
+  }
+  if (unit.extraArms.length) {
+    // the first pair held well out, clear of the second
+    unit.joints.shoulderL.rotation.z += UPPER_SPLAY * DEG;
+    unit.joints.shoulderR.rotation.z -= UPPER_SPLAY * DEG;
   }
   unit.body.rotation.y = (pose.turn ?? 0) * DEG;
   const [x, y, z] = pose.hips ?? [0, 0, 0];

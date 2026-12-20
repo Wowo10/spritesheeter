@@ -504,7 +504,7 @@ function randomize(seed: number): void {
 }
 
 /** The preset last picked for each type, so switching back and forth keeps its name. */
-const lastPreset: Record<Kind, string> = { humanoid: 'swordsman', beast: 'wolf', mounted: 'knight', vehicle: 'catapult', building: 'random', obstacle: 'campfire', [state.kind]: state.preset };
+const lastPreset: Record<Kind, string> = { humanoid: 'villager', beast: 'wolf', mounted: 'knight', vehicle: 'catapult', building: 'random', obstacle: 'campfire', [state.kind]: state.preset };
 /** The type whose settings the Unit folder shows. */
 let shownKind: Kind = state.kind;
 

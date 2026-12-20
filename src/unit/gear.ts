@@ -183,9 +183,9 @@ export function buildMoreHelmet(b: PartBuilder, head: Object3D, kind: Helmet, fi
     case 'jester': {
       b.dome(head, p.cloth, s * 0.76, [0, cy + s * 0.38, 0]).scale.y = 0.6;
       const points: [V3, V3, RampName][] = [
-        [[s * 0.65, cy + s * 0.75, 0], [0, 0, -70], p.cloth],
-        [[-s * 0.65, cy + s * 0.75, 0], [0, 0, 70], 'yellow'],
-        [[0, cy + s * 0.85, -s * 0.5], [-60, 0, 0], p.cloth],
+        [[s * 0.5, cy + s * 0.75, 0], [0, 0, -42], p.cloth],
+        [[-s * 0.5, cy + s * 0.75, 0], [0, 0, 42], 'yellow'],
+        [[0, cy + s * 0.85, -s * 0.4], [-42, 0, 0], p.cloth],
       ];
       for (const [pos, rot, ramp] of points) {
         b.cone(head, ramp, s * 0.22, s * 0.7, pos, rot);
@@ -273,6 +273,15 @@ export function buildMoreHelmet(b: PartBuilder, head: Object3D, kind: Helmet, fi
       b.cone(head, p.cloth, s * 0.6, s * 0.55, [0, cy + s * 0.88, -s * 0.05]);
       for (const side of SIDES) b.box(head, p.glowEyes ? p.magic : 'dark', [s * 0.24, s * 0.14, s * 0.03], [side * s * 0.24, cy + s * 0.06, s * 0.6]);
       break;
+    case 'executionerCap':
+      // a close black cap: the crown, flaps over the ears and a drop at the nape, the face left bare
+      b.box(head, 'dark', [s * 1.16, s * 0.45, s * 1.16], [0, cy + s * 0.37, 0]);
+      b.cone(head, 'dark', s * 0.45, s * 0.4, [0, cy + s * 0.8, -s * 0.05]);
+      b.box(head, p.cloth, [s * 1.2, s * 0.1, s * 1.2], [0, cy + s * 0.18, 0]); // band in the team colour
+      for (const side of SIDES) b.box(head, 'dark', [s * 0.14, s * 0.6, s * 0.5], [side * s * 0.57, cy - s * 0.02, -s * 0.12]);
+      b.box(head, 'dark', [s * 1.16, s * 0.9, s * 0.16], [0, cy - s * 0.08, -s * 0.6]);
+      hair(true);
+      break;
     case 'cowl':
       // a hood thrown back: folds round the neck and down the back
       b.box(head, p.cloth, [s * 1.3, s * 0.32, s * 1.2], [0, cy - s * 0.62, -s * 0.12]);
@@ -326,7 +335,7 @@ export function buildMoreHelmet(b: PartBuilder, head: Object3D, kind: Helmet, fi
       hair(false);
       break;
     case 'druidAntlers':
-      ring('green', s * 0.6, s * 0.08, cy + s * 0.3);
+      b.box(head, 'green', [s * 1.14, s * 0.14, s * 1.14], [0, cy + s * 0.3, 0]);
       buildAntlers(b, head, s, cy + s * 0.4, 'wood');
       hair(false);
       break;

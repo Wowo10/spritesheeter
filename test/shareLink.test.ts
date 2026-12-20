@@ -119,7 +119,8 @@ describe('legacy links', () => {
   });
 
   it('v1 unchanged keeps the Inner outline it spells out, with Ridge it predates', () => {
-    expect(readShareLink(V1.defaults, startup()).settings).toEqual({ ...startup(), sprite: { ...startup().sprite, outline: 'inner' } });
+    // the link carries the swordsman the app used to open with
+    expect(readShareLink(V1.defaults, startup()).settings).toEqual({ ...startup(), preset: 'swordsman', unit: presetParams('humanoid', 'swordsman', 1), sprite: { ...startup().sprite, outline: 'inner' } });
   });
 
   it('v2 unchanged, which spells out nothing, opens with the current defaults: Ridge + Gap Black', () => {
@@ -147,7 +148,8 @@ describe('legacy links', () => {
   it('v2 Gap Black now fills pinholes', () => {
     const { settings } = readShareLink(V2.gapBlackRidge, startup());
     expect(settings.sprite).toEqual({ ...startup().sprite, outline: 'gapBlack', downsample: 'ridge', pinholes: 'fill' });
-    expect(settings.unit).toEqual(presetParams('humanoid', 'swordsman', 3));
+    // it names no preset, so it gets the current default one
+    expect(settings.unit).toEqual(presetParams('humanoid', 'villager', 3));
   });
 });
 

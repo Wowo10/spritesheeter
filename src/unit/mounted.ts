@@ -102,11 +102,11 @@ export function mountParams(p: MountedParams): BeastParams {
 
 /**
  * The rider as it's built: sitting, so it walks (floating or shambling has no meaning in the
- * saddle), has legs (a ghost or a slime rides as an ordinary body), and leaves the shadow to
+ * saddle), has legs (a ghost rides as an ordinary body), and leaves the shadow to
  * the mount. Opacity is the mount's.
  */
 export function riderParams(p: MountedParams): UnitParams {
-  const legless = p.rider.body === 'ghost' || p.rider.body === 'slime';
+  const legless = p.rider.body === 'ghost';
   return { ...p.rider, gait: 'walk', body: legless ? 'normal' : p.rider.body, shadow: false, opacity: 1 };
 }
 

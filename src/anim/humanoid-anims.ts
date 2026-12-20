@@ -413,6 +413,35 @@ function staffArm(t: number): Arm {
   };
 }
 
+/**
+ * Dagger stab: the blade drawn back low by the hip, then jabbed straight out at arm's length
+ * and snapped back, for a quick short strike rather than a chop's big windup.
+ */
+function stabArm(t: number): Arm {
+  return {
+    shoulder: rotKeys(t, [
+      [0, ARM_REST.chop.shoulder],
+      [0.2, [25, 0, 14]],
+      [0.4, [80, 0, 6]],
+      [0.6, [84, 0, 6]],
+      [1, [30, 0, 8]],
+    ]),
+    elbow: rotKeys(t, [
+      [0, ARM_REST.chop.elbow],
+      [0.2, [105, 0, 0]],
+      [0.4, [8, 0, 0]],
+      [0.6, [12, 0, 0]],
+      [1, [45, 0, 0]],
+    ]),
+    hand: rotKeys(t, [
+      [0, ARM_REST.chop.hand],
+      [0.2, [10, 0, 0]],
+      [0.6, [0, 0, 0]],
+      [1, [50, 0, 0]],
+    ]),
+  };
+}
+
 /** Shield bash or punch: cock the arm back, then drive it straight forward. */
 function bashArm(t: number, rest: Arm): Arm {
   return {
@@ -790,7 +819,7 @@ const SCYTHE_WRIST: JointRot = [-35, 90, 0];
 
 function attackHeavy(t: number, joints: Joints, item: HandItem, lead: Hand): Pose {
   if (item === 'scythe') return sweep(t, joints, lead, SCYTHE_WRIST);
-  return item === 'greatsword' ? sweep(t, joints, lead) : smash(t, joints, lead);
+  return item === 'greatsword' || item === 'katana' ? sweep(t, joints, lead) : smash(t, joints, lead);
 }
 
 /**
@@ -918,6 +947,9 @@ function attackThrow(t: number, joints: Joints, unit: UnitParams, item: HandItem
   };
 }
 
+/** How late the second dagger starts its stab. */
+const STAB_LAG = 0.3;
+
 function attack(t: number, unit: UnitParams): Pose {
   const k = kinds(unit);
   const joints: Joints = { ...armStance(unit), ...LEGS_REST };
@@ -932,17 +964,21 @@ function attack(t: number, unit: UnitParams): Pose {
 
   // weapons attack; failing that, orbs are thrust at the enemy, then shields bash;
   // with empty hands, the right one punches, or a shambler claws with both
+  const items = handItems(unit);
   const armed = HANDS.filter((h) => k[h] === 'chop' || k[h] === 'thrust' || k[h] === 'staff');
   const orbs = HANDS.filter((h) => k[h] === 'orb');
   const shields = HANDS.filter((h) => k[h] === 'shield');
   const attackers: Hand[] = armed.length ? armed : orbs.length ? orbs : shields.length ? shields : unit.gait === 'shamble' ? HANDS : ['R'];
   const lead: Hand = attackers.includes('R') ? 'R' : attackers[0];
 
+  // daggers stab; a pair of them take turns, the second jabbing as the first is pulled back
+  const stabbing = (h: Hand) => items[h] === 'dagger';
   for (const h of attackers) {
-    const th = h === lead ? t : Math.max(0, (t - OFF_HAND_LAG) / (1 - OFF_HAND_LAG));
-    setArm(joints, h, attackArm(k[h], th, restArm(unit, k[h])));
+    const lag = stabbing(h) && stabbing(otherHand(h)) ? STAB_LAG : OFF_HAND_LAG;
+    const th = h === lead ? t : Math.max(0, (t - lag) / (1 - lag));
+    setArm(joints, h, stabbing(h) ? stabArm(th) : attackArm(k[h], th, restArm(unit, k[h])));
   }
-  const body = attackBody(k[lead], t);
+  const body = attackBody(stabbing(lead) ? 'thrust' : k[lead], t);
   const yaw = sgn(lead);
   return {
     joints: {

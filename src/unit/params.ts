@@ -66,6 +66,7 @@ export const HELMETS = [
   'lionHood',
   'deerSkull',
   'pot',
+  'executionerCap',
 ] as const;
 /** The headgear random units are drawn from; the rest came later, and are drawn last (see randomUnit). */
 const FIRST_HELMETS = HELMETS.slice(0, HELMETS.indexOf('chefHat') + 1);
@@ -183,10 +184,10 @@ export const GAITS = ['walk', 'float', 'shamble'] as const;
 /**
  * ghost: no legs, the body trails off into a wisp below the hips; skeleton: bare bones, ribs
  * showing where there's no armour; golem: stone, big fists, cracks glowing in the magic colour;
- * slime: no legs, a blob of goo from the hips down; mummy: wrapped in bandages; fourArms: a
- * second pair of arms below the first, moving with it; hunchback: a hump, the head thrust forward.
+ * mummy: wrapped in bandages; fourArms: a
+ * second pair of arms below the first, moving with it; hunchback: stooped right over, a lumpy hump on the back, the head thrust forward.
  */
-export const BODIES = ['normal', 'ghost', 'skeleton', 'golem', 'slime', 'mummy', 'fourArms', 'hunchback'] as const;
+export const BODIES = ['normal', 'ghost', 'skeleton', 'golem', 'mummy', 'fourArms', 'hunchback'] as const;
 
 export const HAND_ITEMS = [
   'none',
@@ -244,6 +245,7 @@ export const HAND_ITEMS = [
   'greatsword',
   'maul',
   'greataxe',
+  'katana',
   // thrown, then another drawn
   'javelin',
   'bomb',
@@ -277,7 +279,7 @@ export type ShieldItem = 'roundShield' | 'kiteShield' | 'towerShield' | 'buckler
 /** Held over the open palm, glowing in the magic colour. */
 export type OrbItem = 'orb' | 'skull' | 'lantern' | 'spellbook';
 /** Swung in both hands. */
-export type HeavyItem = 'greatsword' | 'maul' | 'greataxe' | 'scythe';
+export type HeavyItem = 'greatsword' | 'maul' | 'greataxe' | 'scythe' | 'katana';
 /** Thrown at the enemy. */
 export type ThrowItem = 'javelin' | 'bomb' | 'throwingAxe';
 export type WeaponItem = Exclude<HandItem, 'none' | 'bow' | 'longbow' | 'crossbow' | 'musket' | 'pistol' | OrbItem | ShieldItem>;
@@ -394,6 +396,7 @@ export function itemKind(item: HandItem): ItemKind {
     case 'maul':
     case 'greataxe':
     case 'scythe':
+    case 'katana':
       return 'heavy';
     case 'javelin':
     case 'bomb':
@@ -418,7 +421,7 @@ export const twoHanded = (item: HandItem) => itemKind(item) === 'bow' || item ==
  * How far from the lead fist, toward the pommel (the hand's +Y), the other fist grips a
  * two-handed weapon: touching on a sword's long grip, further apart on a haft.
  */
-export const SECOND_GRIP: Record<HeavyItem, number> = { greatsword: 0.14, maul: 0.24, greataxe: 0.24, scythe: 0.26 };
+export const SECOND_GRIP: Record<HeavyItem, number> = { greatsword: 0.14, maul: 0.24, greataxe: 0.24, scythe: 0.26, katana: 0.14 };
 
 /**
  * What each hand actually holds. A two-handed item empties the other hand; with two of them
@@ -521,6 +524,7 @@ const BASE: UnitParams = {
 };
 
 export const PRESETS: Record<string, UnitParams> = {
+  villager: { ...BASE, helmet: 'none', armor: 'none', rightHand: 'none', leftHand: 'none', hairStyle: 'short', hair: 'hair' },
   swordsman: { ...BASE, helmet: 'full', armor: 'chain', rightHand: 'sword', leftHand: 'kiteShield' },
   axeman: {
     ...BASE,
@@ -597,7 +601,6 @@ export const PRESETS: Record<string, UnitParams> = {
     hair: 'bone',
     magic: 'holy',
     cape: 'long',
-    capeColor: 'yellow',
   },
   shaman: {
     ...BASE,
@@ -652,30 +655,25 @@ export const PRESETS: Record<string, UnitParams> = {
   crusher: { ...BASE, face: 'warPaint', teeth: 'tusks', ears: 'pointed', bulk: 1.3, headSize: 1.1, helmet: 'none', hairStyle: 'mohawk', armor: 'leather', rightHand: 'maul', leftHand: 'none', skin: 'greenSkin' },
   skirmisher: { ...BASE, bulk: 0.9, helmet: 'cap', armor: 'leather', rightHand: 'javelin', leftHand: 'roundShield' },
   bomber: { ...BASE, face: 'goggles', helmet: 'bandana', armor: 'none', rightHand: 'bomb', leftHand: 'none', hairStyle: 'short', hair: 'dark' },
-  buccaneer: { ...BASE, face: 'earrings', beard: 'moustache', bulk: 0.95, helmet: 'tricorn', armor: 'none', rightHand: 'pistol', leftHand: 'sabre', hairStyle: 'long', hair: 'dark' },
   musketeer: { ...BASE, helmet: 'featherCap', armor: 'chain', rightHand: 'musket', leftHand: 'none', cape: 'long' },
-  paladin: { ...BASE, bulk: 1.2, helmet: 'full', armor: 'plate', rightHand: 'warhammer', leftHand: 'towerShield', metal: 'silver', magic: 'holy', cape: 'long' },
   necromancer: { ...BASE, bulk: 0.85, height: 1.05, helmet: 'hood', armor: 'robe', rightHand: 'staff', leftHand: 'skull', skin: 'paleSkin', cloth: 'dark', capeColor: 'team', cape: 'long', magic: 'venom', glowEyes: true },
-  executioner: { ...BASE, bulk: 1.35, shoulderWidth: 1.12, armThickness: 1.15, helmet: 'hood', armor: 'leather', rightHand: 'greataxe', leftHand: 'none' },
-  assassin: { ...BASE, bulk: 0.85, face: 'bandit', helmet: 'hood', armor: 'leather', rightHand: 'sabre', leftHand: 'dagger', cape: 'long', capeColor: 'dark' },
-  king: { ...BASE, bulk: 1.15, beard: 'full', helmet: 'crown', armor: 'robe', rightHand: 'greatsword', leftHand: 'none', metal: 'gold', cape: 'broad', capeColor: 'red' },
+  executioner: { ...BASE, bulk: 1.35, shoulderWidth: 1.12, armThickness: 1.15, helmet: 'executionerCap', armor: 'leather', rightHand: 'greataxe', leftHand: 'none' },
+  assassin: { ...BASE, bulk: 0.85, face: 'bandit', helmet: 'hood', armor: 'leather', rightHand: 'dagger', leftHand: 'dagger', cape: 'long' },
+  king: { ...BASE, bulk: 1.15, beard: 'full', helmet: 'crown', armor: 'robe', rightHand: 'none', leftHand: 'none', metal: 'gold', cape: 'broad' },
   plagueDoctor: { ...BASE, bulk: 0.9, helmet: 'plagueMask', armor: 'robe', rightHand: 'staff', leftHand: 'lantern', cloth: 'dark', capeColor: 'team', cape: 'long', magic: 'venom' },
   cook: { ...BASE, beard: 'moustache', bulk: 1.3, helmet: 'chefHat', armor: 'none', rightHand: 'cleaver', leftHand: 'fryingPan' },
   fisherman: { ...BASE, beard: 'full', bulk: 0.95, helmet: 'strawHat', armor: 'none', rightHand: 'fishingRod', leftHand: 'none' },
-  standardBearer: { ...BASE, height: 1.05, helmet: 'cap', armor: 'plate', rightHand: 'banner', leftHand: 'none' },
   skeleton: { ...BASE, bulk: 0.9, helmet: 'none', hairStyle: 'bald', armor: 'none', rightHand: 'sword', leftHand: 'buckler', skin: 'bone', metal: 'rust', body: 'skeleton', glowEyes: true, magic: 'venom' },
   golem: { ...BASE, height: 1.2, bulk: 1.45, headSize: 0.8, shoulderWidth: 1.3, armThickness: 1.5, helmet: 'none', hairStyle: 'bald', armor: 'none', rightHand: 'none', leftHand: 'none', skin: 'fur', cloth: 'fur', body: 'golem', glowEyes: true, magic: 'arcane' },
-  slime: { ...BASE, bulk: 1.2, headSize: 1.1, helmet: 'none', hairStyle: 'bald', armor: 'none', rightHand: 'none', leftHand: 'none', skin: 'green', cloth: 'green', body: 'slime', opacity: 0.75, glowEyes: true, magic: 'venom' },
   mummy: { ...BASE, helmet: 'none', hairStyle: 'bald', armor: 'none', rightHand: 'none', leftHand: 'none', skin: 'bone', cloth: 'bone', body: 'mummy', gait: 'shamble', glowEyes: true, magic: 'holy' },
   insectoid: { ...BASE, bulk: 0.9, helmet: 'none', hairStyle: 'bald', horns: 'antennae', armor: 'none', rightHand: 'sabre', leftHand: 'sabre', skin: 'scales', cloth: 'scales', body: 'fourArms', teeth: 'fangs' },
-  hunchback: { ...BASE, bulk: 1.1, height: 0.9, helmet: 'none', hairStyle: 'wildMane', armor: 'rags', rightHand: 'lantern', leftHand: 'none', skin: 'paleSkin', body: 'hunchback' },
+  hunchback: { ...BASE, bulk: 1.1, height: 0.9, headSize: 1.1, armLength: 1.15, helmet: 'none', hairStyle: 'wildMane', armor: 'rags', rightHand: 'lantern', leftHand: 'none', skin: 'paleSkin', body: 'hunchback' },
   dwarf: { ...BASE, height: 0.8, bulk: 1.35, headSize: 1.1, legLength: 0.8, beard: 'braided', hair: 'rust', helmet: 'viking', armor: 'chain', rightHand: 'doubleAxe', leftHand: 'roundShield', waist: 'pouches' },
-  halfling: { ...BASE, height: 0.8, bulk: 0.85, headSize: 1.15, legLength: 0.85, helmet: 'none', hairStyle: 'afro', hair: 'hair', armor: 'none', rightHand: 'dagger', leftHand: 'none', legs: 'bareFeet', back: 'backpack' },
   ogre: { ...BASE, height: 1.25, bulk: 1.45, headSize: 0.85, shoulderWidth: 1.3, armThickness: 1.4, helmet: 'none', hairStyle: 'bald', teeth: 'oneTusk', armor: 'hide', rightHand: 'club', leftHand: 'none', skin: 'tawny', waist: 'loincloth' },
   demon: { ...BASE, bulk: 1.2, helmet: 'none', hairStyle: 'flaming', horns: 'demon', teeth: 'fangs', armor: 'none', rightHand: 'glaive', leftHand: 'none', skin: 'red', wings: 'bat', tail: 'demon', magic: 'fire', glowEyes: true },
   angel: { ...BASE, helmet: 'halo', hairStyle: 'long', hair: 'yellow', armor: 'robe', cloth: 'bone', rightHand: 'sword', leftHand: 'none', wings: 'angel', magic: 'holy' },
-  samurai: { ...BASE, helmet: 'kabuto', face: 'oniMask', armor: 'samurai', rightHand: 'greatsword', leftHand: 'none', back: 'sashimono' },
-  druid: { ...BASE, beard: 'mighty', hair: 'bone', helmet: 'druidAntlers', armor: 'robe', cloth: 'green', rightHand: 'staff', leftHand: 'none', magic: 'venom', chest: 'toothNecklace' },
+  samurai: { ...BASE, helmet: 'kabuto', face: 'oniMask', armor: 'samurai', rightHand: 'katana', leftHand: 'none', back: 'sashimono' },
+  druid: { ...BASE, beard: 'mighty', hair: 'bone', helmet: 'druidAntlers', armor: 'robe', rightHand: 'staff', leftHand: 'none', magic: 'venom', chest: 'toothNecklace' },
   jester: { ...BASE, bulk: 0.85, helmet: 'jester', face: 'blush', armor: 'none', rightHand: 'club', leftHand: 'none', shoulders: 'skulls' },
   cowboy: { ...BASE, beard: 'stubble', helmet: 'cowboy', armor: 'leather', rightHand: 'pistol', leftHand: 'none', chest: 'bandolier', face: 'cigar' },
 };
@@ -695,7 +693,7 @@ const OFF_HAND: HandItem[] = [
   'torch',
   ...HAND_ITEMS.filter((i) => itemKind(i) === 'orb'),
 ];
-const HEAVY = HAND_ITEMS.filter((i) => itemKind(i) === 'heavy' && i !== 'scythe');
+const HEAVY = HAND_ITEMS.filter((i) => itemKind(i) === 'heavy' && i !== 'scythe' && i !== 'katana');
 const THROWN = HAND_ITEMS.filter((i) => itemKind(i) === 'throw');
 /** Second weapons: anything swung one-handed (the sickle is drawn last, see WEAPONS). */
 const SIDEARMS = HAND_ITEMS.filter((i) => itemKind(i) === 'chop' && i !== 'sickle');
@@ -704,7 +702,7 @@ const SIDEARMS = HAND_ITEMS.filter((i) => itemKind(i) === 'chop' && i !== 'sickl
 const FIRST_SKINS: RampName[] = ['skin', 'greenSkin', 'paleSkin'];
 const LATER_SKINS = SKIN_RAMPS.filter((r) => !FIRST_SKINS.includes(r));
 const FIRST_BEARDS = BEARDS.slice(1, 5);
-const LATER_HELMETS = HELMETS.filter((h) => !FIRST_HELMETS.includes(h) && h !== 'halo');
+const LATER_HELMETS = HELMETS.filter((h) => !FIRST_HELMETS.includes(h) && h !== 'halo' && h !== 'executionerCap');
 const LATER_ARMORS = ARMORS.filter((a) => !FIRST_ARMORS.includes(a));
 const LATER_HAIR_STYLES = HAIR_STYLES.filter((h) => !FIRST_HAIR_STYLES.includes(h) && !['flaming', 'smoking', 'floating', 'crystal', 'snakes'].includes(h));
 const LATER_BEARDS = BEARDS.filter((b) => b !== 'none' && !FIRST_BEARDS.includes(b) && b !== 'tentacles');

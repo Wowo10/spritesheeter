@@ -37,6 +37,36 @@ export const MOUNTED_PRESETS: Record<string, MountedParams> = {
     rider: PRESETS.spearman,
     mount: { ...BEAST_PRESETS.griffin, size: 1.35 },
   },
+  horseArcher: {
+    seed: 1,
+    rider: PRESETS.archer,
+    mount: { ...BEAST_PRESETS.horse },
+  },
+  lizardRider: {
+    seed: 1,
+    rider: PRESETS.skirmisher,
+    mount: { ...BEAST_PRESETS.lizard, size: 1.4 },
+  },
+  boarRider: {
+    seed: 1,
+    rider: { ...PRESETS.axeman, rightHand: 'lance' },
+    mount: { ...BEAST_PRESETS.boar, size: 1.35 },
+  },
+  bearRider: {
+    seed: 1,
+    rider: PRESETS.crusher,
+    mount: { ...BEAST_PRESETS.bear, size: 1.35 },
+  },
+  dragonRider: {
+    seed: 1,
+    rider: { ...PRESETS.champion, rightHand: 'lance' },
+    mount: { ...BEAST_PRESETS.dragon, size: 1.35, barding: 'saddle' },
+  },
+  ghostRider: {
+    seed: 1,
+    rider: { ...PRESETS.knight, skin: 'ghost', metal: 'steel', magic: 'venom', glowEyes: true },
+    mount: { ...BEAST_PRESETS.ghostWolf, size: 1.35, barding: 'saddle' },
+  },
 };
 
 /** A copy that shares nothing with `p`, so presets stay untouched when the copy is edited. */
@@ -72,10 +102,12 @@ export function mountParams(p: MountedParams): BeastParams {
 
 /**
  * The rider as it's built: sitting, so it walks (floating or shambling has no meaning in the
- * saddle), has legs, and leaves the shadow to the mount. Opacity is the mount's.
+ * saddle), has legs (a ghost or a slime rides as an ordinary body), and leaves the shadow to
+ * the mount. Opacity is the mount's.
  */
 export function riderParams(p: MountedParams): UnitParams {
-  return { ...p.rider, gait: 'walk', body: 'normal', shadow: false, opacity: 1 };
+  const legless = p.rider.body === 'ghost' || p.rider.body === 'slime';
+  return { ...p.rider, gait: 'walk', body: legless ? 'normal' : p.rider.body, shadow: false, opacity: 1 };
 }
 
 export interface Mounted {

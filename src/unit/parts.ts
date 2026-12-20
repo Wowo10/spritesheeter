@@ -19,6 +19,7 @@ import {
 import { markSoft } from '../render/decay';
 import type { MaterialLibrary } from '../render/materials';
 import type { RampName } from '../render/palette';
+import { buildMoreEars, buildMoreFace, buildMoreHair, buildMoreHelmet, EAR_COVERING, FACE_COVERING, MOUTH_COVERING, newBrow } from './gear';
 import { bodyDims, type Cape, type HairStyle, type Helmet, type OrbItem, type ShieldItem, type UnitParams, type WeaponItem } from './params';
 
 type V3 = [number, number, number];
@@ -78,12 +79,12 @@ export function buildHelmet(b: PartBuilder, head: Object3D, kind: Helmet, fit: H
   const cy = fit.centerY;
   switch (kind) {
     case 'none':
-      buildHair(b, head, p.hairStyle, fit, p.hair, false);
+      buildHair(b, head, p.hairStyle, fit, p.hair, false, p.magic);
       break;
     case 'cap':
       buildOpenHelm(b, head, fit, p);
       b.box(head, p.metal, [s * 0.32, s * 0.42, s * 0.08], [0, cy - s * 0.04, s * 0.56]); // nose guard, wide enough to keep its pixel at 32 px
-      buildHair(b, head, p.hairStyle, fit, p.hair, true);
+      buildHair(b, head, p.hairStyle, fit, p.hair, true, p.magic);
       break;
     case 'horned':
       buildOpenHelm(b, head, fit, p);
@@ -91,7 +92,7 @@ export function buildHelmet(b: PartBuilder, head: Object3D, kind: Helmet, fit: H
         // base sunk into the band, tip sweeping up and out
         b.cone(head, 'bone', s * 0.18, s * 0.7, [side * s * 0.86, cy + s * 0.62, 0], [0, 0, -side * 55]);
       }
-      buildHair(b, head, p.hairStyle, fit, p.hair, true);
+      buildHair(b, head, p.hairStyle, fit, p.hair, true, p.magic);
       break;
     case 'full':
       b.box(head, p.metal, [s * 1.14, s * 1.12, s * 1.14], [0, cy + s * 0.02, 0]);
@@ -104,7 +105,7 @@ export function buildHelmet(b: PartBuilder, head: Object3D, kind: Helmet, fit: H
       break;
     case 'tricorn':
       buildTricorn(b, head, fit);
-      buildHair(b, head, p.hairStyle, fit, p.hair, true);
+      buildHair(b, head, p.hairStyle, fit, p.hair, true, p.magic);
       break;
     case 'wizard':
       // a broad brim and a tall cone, its tip bent back
@@ -112,7 +113,7 @@ export function buildHelmet(b: PartBuilder, head: Object3D, kind: Helmet, fit: H
       b.cylinder(head, 'yellow', s * 0.78, s * 0.1, [0, cy + s * 0.53, 0]); // band
       b.cone(head, p.cloth, s * 0.76, s * 0.9, [0, cy + s * 0.93, 0]);
       b.cone(head, p.cloth, s * 0.3, s * 0.55, [0, cy + s * 1.42, -s * 0.12], [-35, 0, 0]);
-      buildHair(b, head, p.hairStyle, fit, p.hair, true);
+      buildHair(b, head, p.hairStyle, fit, p.hair, true, p.magic);
       break;
     case 'crown': {
       // a gold ring with points, sitting on the hair; open-topped so the hair shows inside
@@ -124,7 +125,7 @@ export function buildHelmet(b: PartBuilder, head: Object3D, kind: Helmet, fit: H
         b.cone(head, 'gold', s * 0.1, s * 0.22, [r * Math.sin(a), top + s * 0.1, r * Math.cos(a)]);
       }
       b.box(head, 'red', [s * 0.13, s * 0.13, s * 0.05], [0, top - s * 0.1, r + s * 0.01], [0, 0, 45]); // gem
-      buildHair(b, head, p.hairStyle, fit, p.hair, false);
+      buildHair(b, head, p.hairStyle, fit, p.hair, false, p.magic);
       break;
     }
     case 'bandana':
@@ -132,13 +133,13 @@ export function buildHelmet(b: PartBuilder, head: Object3D, kind: Helmet, fit: H
       b.box(head, p.cloth, [s * 1.08, s * 0.42, s * 1.08], [0, cy + s * 0.36, 0]);
       b.box(head, p.cloth, [s * 0.22, s * 0.2, s * 0.16], [0, cy + s * 0.3, -s * 0.58]);
       for (const side of [1, -1]) b.box(head, p.cloth, [s * 0.13, s * 0.42, s * 0.05], [side * s * 0.09, cy + s * 0.04, -s * 0.62], [0, 0, side * 15]);
-      buildHair(b, head, p.hairStyle, fit, p.hair, true);
+      buildHair(b, head, p.hairStyle, fit, p.hair, true, p.magic);
       break;
     case 'strawHat':
       b.cylinder(head, 'tawny', s * 1.1, s * 0.05, [0, cy + s * 0.42, 0], undefined, 10);
       b.taper(head, 'tawny', s * 0.55, s * 0.76, s * 0.35, [0, cy + s * 0.6, 0]);
       b.cylinder(head, 'leather', s * 0.74, s * 0.08, [0, cy + s * 0.48, 0]); // band
-      buildHair(b, head, p.hairStyle, fit, p.hair, true);
+      buildHair(b, head, p.hairStyle, fit, p.hair, true, p.magic);
       break;
     case 'viking':
       // no horns: an open helm with a spectacle guard round the eyes and mail over the neck
@@ -149,14 +150,14 @@ export function buildHelmet(b: PartBuilder, head: Object3D, kind: Helmet, fit: H
         b.box(head, p.metal, [s * 0.08, s * 0.3, s * 0.08], [side * s * 0.44, cy - s * 0.03, s * 0.53]);
       }
       b.box(head, p.metal, [s * 1.2, s * 0.5, s * 0.3], [0, cy - s * 0.22, -s * 0.45]);
-      buildHair(b, head, p.hairStyle, fit, p.hair, true);
+      buildHair(b, head, p.hairStyle, fit, p.hair, true, p.magic);
       break;
     case 'featherCap':
       // a soft cap with its brim turned up in front and a long feather swept back
       b.box(head, p.cloth, [s * 1.12, s * 0.3, s * 1.12], [0, cy + s * 0.48, 0]);
       b.box(head, p.cloth, [s * 1.0, s * 0.06, s * 0.4], [0, cy + s * 0.36, s * 0.64], [-20, 0, 0]);
       b.box(head, 'bone', [s * 0.05, s * 0.9, s * 0.14], [s * 0.5, cy + s * 0.78, -s * 0.22], [-40, 0, 0]);
-      buildHair(b, head, p.hairStyle, fit, p.hair, true);
+      buildHair(b, head, p.hairStyle, fit, p.hair, true, p.magic);
       break;
     case 'plagueMask':
       // a pale beaked mask with dark goggles, under a black wide-brimmed hat
@@ -165,22 +166,24 @@ export function buildHelmet(b: PartBuilder, head: Object3D, kind: Helmet, fit: H
       b.cone(head, 'bone', s * 0.2, s * 0.7, [0, cy - s * 0.27, s * 0.88], [110, 0, 0]);
       b.cylinder(head, 'dark', s * 1.0, s * 0.06, [0, cy + s * 0.45, 0], undefined, 10);
       b.cylinder(head, 'dark', s * 0.74, s * 0.4, [0, cy + s * 0.68, 0]);
-      buildHair(b, head, p.hairStyle, fit, p.hair, true);
+      buildHair(b, head, p.hairStyle, fit, p.hair, true, p.magic);
       break;
     case 'chefHat':
       // a tall white toque, puffed out at the top
       b.cylinder(head, 'bone', s * 0.76, s * 0.2, [0, cy + s * 0.5, 0]);
       b.taper(head, 'bone', s * 0.85, s * 0.72, s * 0.75, [0, cy + s * 0.95, 0]);
       b.dome(head, 'bone', s * 0.88, [0, cy + s * 1.3, 0]).scale.y = 0.4;
-      buildHair(b, head, p.hairStyle, fit, p.hair, true);
+      buildHair(b, head, p.hairStyle, fit, p.hair, true, p.magic);
       break;
+    default:
+      buildMoreHelmet(b, head, kind, fit, p);
   }
 }
 
 /** Headgear that covers the face, leaving only what hangs below the chin. */
-const faceCovered = (h: Helmet) => h === 'full' || h === 'plagueMask';
+const faceCovered = (h: Helmet) => FACE_COVERING.includes(h);
 /** Headgear the ears would poke through. */
-const earsCovered = (h: Helmet) => faceCovered(h) || h === 'hood';
+const earsCovered = (h: Helmet) => faceCovered(h) || EAR_COVERING.includes(h);
 
 /**
  * Ears, beard, teeth and face accessory, built after the headgear. Ears and beards are soft,
@@ -199,7 +202,7 @@ export function buildFace(b: PartBuilder, head: Object3D, fit: HeadFit, p: UnitP
     return b.cone(head, ramp, r, h, mid.toArray(), rotDeg);
   };
 
-  if (p.ears !== 'plain' && !earsCovered(p.helmet)) {
+  if ((p.ears === 'pointed' || p.ears === 'long') && !earsCovered(p.helmet)) {
     const long = p.ears === 'long';
     for (const side of [1, -1]) {
       // out of the sides and swept back, flattened front to back
@@ -208,8 +211,10 @@ export function buildFace(b: PartBuilder, head: Object3D, fit: HeadFit, p: UnitP
     }
   }
 
-  // a bandit's cloth hides the mouth and jaw too
-  const covered = faceCovered(p.helmet) || p.face === 'bandit';
+  if (p.ears !== 'plain' && p.ears !== 'pointed' && p.ears !== 'long' && !earsCovered(p.helmet)) buildMoreEars(fit, p, spike);
+
+  // a bandit's cloth or a mask hides the mouth and jaw too
+  const covered = faceCovered(p.helmet) || MOUTH_COVERING.includes(p.face);
   const beard = (size: V3, pos: V3, rotDeg?: V3) => markSoft(b.box(head, p.hair, size, pos, rotDeg));
   const moustache = () => {
     beard([s * 0.56, s * 0.11, s * 0.1], [0, cy - s * 0.2, s * 0.53]);
@@ -243,13 +248,88 @@ export function buildFace(b: PartBuilder, head: Object3D, fit: HeadFit, p: UnitP
         markSoft(b.taper(head, p.hair, s * 0.4, s * 0.12, hang, [0, cy - s * 0.5 - hang / 2, s * 0.4], [-10, 0, 0])).scale.z = 0.6;
       }
       break;
+    case 'braided':
+    case 'beaded':
+      if (!covered) {
+        moustache();
+        beard([s * 1.08, s * 0.34, s * 0.62], [0, cy - s * 0.4, s * 0.22]);
+      }
+      if (p.beard === 'braided') {
+        for (const side of [1, -1]) {
+          beard([s * 0.16, s * 0.6, s * 0.16], [side * s * 0.18, cy - s * 0.8, s * 0.4]);
+          b.box(head, p.metal, [s * 0.2, s * 0.08, s * 0.2], [side * s * 0.18, cy - s * 1.05, s * 0.4]);
+        }
+      } else {
+        beard([s * 0.84, s * 0.3, s * 0.5], [0, cy - s * 0.68, s * 0.28]);
+        for (const x of [-0.25, 0, 0.25]) b.box(head, p.metal, [s * 0.1, s * 0.1, s * 0.1], [x * s, cy - s * 0.85, s * 0.42]);
+      }
+      break;
+    case 'forked':
+      if (!covered) {
+        moustache();
+        beard([s * 1.08, s * 0.34, s * 0.62], [0, cy - s * 0.4, s * 0.22]);
+      }
+      for (const side of [1, -1]) markSoft(spike(p.hair, s * 0.16, s * 0.5, [side * s * 0.18, cy - s * 0.52, s * 0.4], [180, 0, -side * 15]));
+      break;
+    case 'muttonChops':
+      if (!covered) {
+        beard([s * 0.56, s * 0.11, s * 0.1], [0, cy - s * 0.2, s * 0.53]);
+        for (const side of [1, -1]) beard([s * 0.2, s * 0.55, s * 0.45], [side * s * 0.46, cy - s * 0.18, s * 0.15]);
+      }
+      break;
+    case 'stubble':
+      if (!covered) beard([s * 1.03, s * 0.36, s * 1.03], [0, cy - s * 0.34, 0]);
+      break;
+    case 'handlebar':
+      if (!covered) {
+        beard([s * 0.7, s * 0.11, s * 0.1], [0, cy - s * 0.2, s * 0.53]);
+        for (const side of [1, -1]) beard([s * 0.1, s * 0.26, s * 0.1], [side * s * 0.4, cy - s * 0.1, s * 0.53], [0, 0, side * 30]);
+      }
+      break;
+    case 'fuManchu':
+      if (!covered) {
+        beard([s * 0.5, s * 0.1, s * 0.1], [0, cy - s * 0.2, s * 0.53]);
+        for (const side of [1, -1]) beard([s * 0.08, s * 0.75, s * 0.08], [side * s * 0.26, cy - s * 0.55, s * 0.53]);
+      }
+      break;
+    case 'chinstrap':
+      if (!covered) {
+        for (const side of [1, -1]) beard([s * 0.08, s * 0.45, s * 0.45], [side * s * 0.5, cy - s * 0.25, s * 0.15]);
+        beard([s * 1.0, s * 0.1, s * 0.12], [0, cy - s * 0.5, s * 0.45]);
+      }
+      break;
+    case 'pointed':
+      if (!covered) {
+        moustache();
+        beard([s * 0.32, s * 0.22, s * 0.1], [0, cy - s * 0.42, s * 0.52]);
+      }
+      markSoft(spike(p.hair, s * 0.2, s * 0.65, [0, cy - s * 0.5, s * 0.45], [180, 0, 0]));
+      break;
+    case 'mighty': {
+      if (!covered) {
+        moustache();
+        beard([s * 1.08, s * 0.34, s * 0.62], [0, cy - s * 0.4, s * 0.22]);
+      }
+      const hang = s * 1.6;
+      markSoft(b.taper(head, p.hair, s * 0.55, s * 0.2, hang, [0, cy - s * 0.5 - hang / 2, s * 0.45], [-12, 0, 0])).scale.z = 0.6;
+      break;
+    }
+    case 'tentacles':
+      for (const x of [-0.3, -0.15, 0, 0.15, 0.3]) {
+        markSoft(spike(p.skin, s * 0.07, s * (0.5 + 0.2 * (1 - Math.abs(x) * 3)), [x * s, cy - s * 0.3, s * 0.48], [170, 0, x * 40]));
+      }
+      break;
   }
 
   if (!covered) {
     for (const side of [1, -1]) {
       if (p.teeth === 'tusks') spike('bone', s * 0.13, s * 0.45, [side * s * 0.3, cy - s * 0.45, s * 0.56], [25, 0, -side * 15]);
       if (p.teeth === 'fangs') spike('bone', s * 0.08, s * 0.26, [side * s * 0.13, cy - s * 0.24, s * 0.53], [180, 0, 0]);
+      if (p.teeth === 'sabreFangs') spike('bone', s * 0.09, s * 0.45, [side * s * 0.15, cy - s * 0.24, s * 0.55], [180, 0, 0]);
     }
+    if (p.teeth === 'oneTusk') spike('bone', s * 0.13, s * 0.45, [s * 0.3, cy - s * 0.45, s * 0.56], [25, 0, -15]);
+    if (p.teeth === 'buckTeeth') b.box(head, 'bone', [s * 0.2, s * 0.15, 0.04], [0, cy - s * 0.28, s / 2 + 0.02]);
+    if (p.teeth === 'goldTooth') b.box(head, 'gold', [s * 0.09, s * 0.09, 0.03], [s * 0.1, cy - s * 0.28, s / 2 + 0.015]);
   }
 
   if (p.face === 'eyepatch') {
@@ -259,6 +339,9 @@ export function buildFace(b: PartBuilder, head: Object3D, fit: HeadFit, p: UnitP
   } else if (p.face === 'thirdEye') {
     // a diamond on the brow, on top of whatever covers it
     b.box(head, p.magic, [s * 0.18, s * 0.18, 0.03], [0, cy + s * 0.2, browDepth(p, s) + 0.015], [0, 0, 45]);
+  } else if (p.face === 'glowVisor') {
+    // a glowing band across the eyes, on whatever covers them
+    b.box(head, p.magic, [s * 0.9, s * 0.12, 0.03], [0, cy + s * EYE_Y, browDepth(p, s) + 0.015]);
   } else if (!faceCovered(p.helmet)) {
     buildFaceWear(b, head, fit, p);
   }
@@ -326,6 +409,8 @@ function buildFaceWear(b: PartBuilder, head: Object3D, fit: HeadFit, p: UnitPara
       // forward of where long hair hangs by the face
       if (!earsCovered(p.helmet)) for (const side of [1, -1]) ring('gold', s * 0.11, [side * s * 0.56, cy - s * 0.25, s * 0.2], [0, 90, 0]);
       break;
+    default:
+      buildMoreFace(b, head, fit, p);
   }
 }
 
@@ -347,7 +432,7 @@ function browDepth(p: UnitParams, s: number): number {
       // an afro puffs out over the forehead
       return p.hairStyle === 'afro' ? s * 0.64 : s / 2;
     default:
-      return s / 2;
+      return s * (newBrow(p.helmet) ?? 0.5);
   }
 }
 
@@ -381,13 +466,13 @@ function buildTricorn(b: PartBuilder, head: Object3D, fit: HeadFit): void {
 }
 
 /** Octagonal radius that just clears the head box's vertical edges (its corners sit on the octagon's vertices). */
-const HELM_RADIUS = 0.74;
+export const HELM_RADIUS = 0.74;
 
 /**
  * Brow band plus a flattened dome. The band encloses the whole upper head box, so its
  * corners can't poke through the way they do through a plain hemisphere.
  */
-function buildOpenHelm(b: PartBuilder, head: Object3D, fit: HeadFit, p: UnitParams): void {
+export function buildOpenHelm(b: PartBuilder, head: Object3D, fit: HeadFit, p: UnitParams): void {
   const s = fit.size;
   const r = s * HELM_RADIUS;
   const bottom = fit.centerY + s * 0.08; // just above the eyes
@@ -400,7 +485,7 @@ function buildOpenHelm(b: PartBuilder, head: Object3D, fit: HeadFit, p: UnitPara
  * Hair around the head box (face toward +Z). Under an open helmet (`helmeted`) only what
  * sticks out below it is built; full helms and hoods hide the hair entirely.
  */
-function buildHair(b: PartBuilder, head: Object3D, style: HairStyle, fit: HeadFit, ramp: RampName, helmeted: boolean): void {
+export function buildHair(b: PartBuilder, head: Object3D, style: HairStyle, fit: HeadFit, ramp: RampName, helmeted: boolean, magic: RampName): void {
   const s = fit.size;
   const cy = fit.centerY;
   const top = () => markSoft(b.box(head, ramp, [s * 1.08, s * 0.32, s * 1.08], [0, cy + s * 0.4, -s * 0.02]));
@@ -427,6 +512,8 @@ function buildHair(b: PartBuilder, head: Object3D, style: HairStyle, fit: HeadFi
       break;
     case 'bald':
       break;
+    default:
+      buildMoreHair(b, head, style, fit, ramp, helmeted, magic);
   }
 }
 

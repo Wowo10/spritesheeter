@@ -1,4 +1,4 @@
-import { BEAST_HOVER, beastDims, type BeastDims, type BeastParams } from '../unit/beast-params';
+import { BEAST_HOVER, beastDims, SPIDER_TOP, type BeastDims, type BeastParams } from '../unit/beast-params';
 import { DEFAULT_FRAME_COUNTS, type FrameCounts } from './humanoid-anims';
 import { keys, rotKeys } from './keys';
 import type { AnimationDef, BeastJoint, BeastPose, JointRot } from './types';
@@ -511,7 +511,7 @@ function tucked(p: BeastParams, d: BeastDims, reach = 0): Joints {
 function withWings(name: string, pose: BeastAnimationDef['pose']): BeastAnimationDef['pose'] {
   return (t, p, h) => {
     const out = pose(t, p, h);
-    if (p.wings === 'none') return out;
+    if (p.wings === 'none' || p.spider) return out;
     const flying = p.flying && name !== 'death';
     const flap = Math.sin(t * Math.PI * 2);
     const [wing, tip] = flying ? spread(flap) : groundWings(name, t);
@@ -532,6 +532,85 @@ function withWings(name: string, pose: BeastAnimationDef['pose']): BeastAnimatio
     });
     // rises on the downstroke
     return { ...out, joints, offset: [x, y + hover - 0.04 * p.size * Math.cos(t * Math.PI * 2), z] };
+  };
+}
+
+// --- spiders: eight legs, layered on top of every animation ----------------------
+
+/** Legs that move together: an alternating tetrapod, each leg against its neighbours. */
+const TETRAPOD = new Set(['FL', '2R', '3L', 'BR']);
+const SPIDER_LEG_NAMES = ['FL', '2L', '3L', 'BL', 'FR', '2R', '3R', 'BR'] as const;
+/** Degrees each leg sweeps either way. */
+const SPIDER_STRIDE: Record<string, number> = { walk: 22, run: 32, carry: 16 };
+
+interface SpiderLeg {
+  /** Degrees forward. */
+  swing?: number;
+  /** Degrees the thigh is raised; < 0 lowers it. */
+  raise?: number;
+  /** Degrees the shin swings out; < 0 curls it in. */
+  extend?: number;
+}
+
+function spiderLeg(name: string, t: number, leg: (typeof SPIDER_LEG_NAMES)[number]): SpiderLeg {
+  const phase = t * Math.PI * 2;
+  const front = leg[0] === 'F';
+  const stride = SPIDER_STRIDE[name];
+  if (stride !== undefined) {
+    const a = phase + (TETRAPOD.has(leg) ? 0 : Math.PI);
+    const lift = Math.max(0, Math.cos(a));
+    return { swing: stride * Math.sin(a), raise: 25 * lift, extend: -10 * lift };
+  }
+  switch (name) {
+    case 'attack': {
+      const k = front ? keys(t, [[0, 0], [0.3, 1], [0.6, 0.35], [1, 0]]) : 0;
+      return { swing: 20 * k, raise: 55 * k, extend: 25 * k };
+    }
+    case 'cast':
+    case 'taunt': {
+      const k = front ? keys(t, [[0, 0], [0.3, 1], [0.75, 1], [1, 0]]) : 0;
+      return { raise: k * (60 + 12 * Math.sin(phase * 3 + (leg === 'FL' ? 0 : Math.PI))), extend: 30 * k };
+    }
+    case 'work': {
+      if (!front) return {};
+      const a = phase + (leg === 'FL' ? 0 : Math.PI);
+      return { swing: 10 + 15 * Math.sin(a), raise: 35 * Math.max(0, Math.cos(a)) };
+    }
+    case 'death': {
+      // curled in over the belly, which ends up on top
+      const k = keys(t, [[0, 0], [0.5, 0.4], [1, 1]]);
+      return { raise: -55 * k, extend: -90 * k };
+    }
+    default:
+      return {};
+  }
+}
+
+/**
+ * A spider walks on its own legs rather than a reptile's, without the side-to-side sway of the
+ * body, and dies on its back with its legs curled up.
+ */
+function withSpiderLegs(name: string, pose: BeastAnimationDef['pose']): BeastAnimationDef['pose'] {
+  return (t, p, h) => {
+    const out = pose(t, p, h);
+    if (!p.spider) return out;
+    const joints: Joints = { ...out.joints };
+    for (const leg of SPIDER_LEG_NAMES) {
+      const { swing = 0, raise = 0, extend = 0 } = spiderLeg(name, t, leg);
+      joints[`leg${leg}`] = [0, -swing, raise];
+      joints[`knee${leg}`] = [0, 0, extend];
+    }
+    if (name in SPIDER_STRIDE) {
+      for (const j of ['pelvis', 'chest', 'neck'] as const) if (joints[j]) joints[j] = [joints[j]![0], 0, joints[j]![2]];
+    }
+    let offset = out.offset;
+    if (name === 'death') {
+      const d = beastDims(p);
+      const lying = SPIDER_TOP * d.depth + 0.01 - d.hipHeight;
+      const [x, , z] = offset ?? [0, 0, 0];
+      offset = [x, keys(t, [[0, 0], [0.33, -0.06 * p.size], [0.67, lying * 0.6], [1, lying]]), z];
+    }
+    return { ...out, joints, offset };
   };
 }
 
@@ -558,5 +637,5 @@ export function beastAnimations(counts: FrameCounts = DEFAULT_FRAME_COUNTS): Bea
     { name: 'carry', frames: counts.carry, fps: 8, loop: true, pose: carry },
     { name: 'taunt', frames: counts.taunt, fps: 8, loop: false, pose: taunt },
   ];
-  return all.map((a) => ({ ...a, pose: withOpacity(withWings(a.name, a.pose)) }));
+  return all.map((a) => ({ ...a, pose: withOpacity(withWings(a.name, withSpiderLegs(a.name, a.pose))) }));
 }

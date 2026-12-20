@@ -1,8 +1,9 @@
-import { CylinderGeometry, Group, IcosahedronGeometry, Mesh, Object3D } from 'three';
+import { CylinderGeometry, Group, IcosahedronGeometry, Mesh, Object3D, SphereGeometry } from 'three';
 import { JOINTS, type JointName, type Pose } from '../anim/types';
 import { markBody, type DecayRecipe } from '../render/decay';
 import type { MaterialLibrary } from '../render/materials';
 import { METAL_RAMPS, type RampName } from '../render/palette';
+import { buildArmorExtras, buildGear, buildHorns, buildLegWear } from './gear';
 import { bodyDims, handItems, itemKind, type Hand, type OrbItem, type ShieldItem, type UnitParams, type WeaponItem } from './params';
 import { buildBow, buildCape, buildCrossbow, buildMusket, buildPistol, buildFace, buildHelmet, buildOrb, buildQuiver, buildShield, buildWeapon, disposeTree, PartBuilder } from './parts';
 
@@ -30,6 +31,8 @@ export interface Humanoid {
   muzzles: Partial<Record<Hand, { flash: Object3D; smoke: Object3D }>>;
   /** Middle of the head in the head joint's space, and its size, headgear aside; framed by portraits. */
   skull: { center: [number, number, number]; size: number };
+  /** A second pair of arms, each joint copying one of the first pair's with the shoulder splayed out (degrees). */
+  extraArms: { src: Group; dst: Group; splay: number }[];
 }
 
 interface Outfit {
@@ -57,13 +60,41 @@ function outfit(p: UnitParams): Outfit {
       return { torso: p.metal, pelvis: p.cloth, upperArm: p.metal, forearm: p.metal, thigh: p.metal, shin: p.metal, tabard: true, pauldrons: true, robe: false };
     case 'robe':
       return { torso: p.cloth, pelvis: p.cloth, upperArm: p.cloth, forearm: p.cloth, thigh: p.cloth, shin: p.cloth, tabard: false, pauldrons: false, robe: true };
+    case 'scale':
+      return { torso: p.metal, pelvis: p.cloth, upperArm: p.metal, forearm: 'leather', thigh: p.cloth, shin: 'leather', tabard: false, pauldrons: false, robe: false };
+    case 'brigandine':
+      return { torso: p.cloth, pelvis: p.cloth, upperArm: 'leather', forearm: p.metal, thigh: 'leather', shin: p.metal, tabard: false, pauldrons: false, robe: false };
+    case 'hide':
+      return { torso: 'fur', pelvis: 'leather', upperArm: p.skin, forearm: 'fur', thigh: 'leather', shin: 'fur', tabard: false, pauldrons: false, robe: false };
+    case 'gambeson':
+      return { torso: 'bone', pelvis: p.cloth, upperArm: 'bone', forearm: 'bone', thigh: p.cloth, shin: 'leather', tabard: false, pauldrons: false, robe: false };
+    case 'samurai':
+      return { torso: p.cloth, pelvis: 'dark', upperArm: 'dark', forearm: p.metal, thigh: 'dark', shin: p.metal, tabard: false, pauldrons: false, robe: false };
+    case 'ornate':
+      return { torso: p.metal, pelvis: p.cloth, upperArm: p.metal, forearm: p.metal, thigh: p.metal, shin: p.metal, tabard: false, pauldrons: true, robe: false };
+    case 'rags':
+      return { torso: 'tawny', pelvis: 'tawny', upperArm: p.skin, forearm: p.skin, thigh: 'tawny', shin: p.skin, tabard: false, pauldrons: false, robe: false };
+    case 'habit':
+      return { torso: 'hair', pelvis: 'hair', upperArm: 'hair', forearm: 'hair', thigh: 'hair', shin: 'hair', tabard: false, pauldrons: false, robe: true };
+    case 'bone':
+      return { torso: 'leather', pelvis: 'leather', upperArm: p.skin, forearm: 'leather', thigh: 'leather', shin: 'bone', tabard: false, pauldrons: false, robe: false };
   }
+}
+
+/** A skeleton or a golem wearing nothing is bone or stone all over: no clothes over the hips and legs. */
+function bareBones(p: UnitParams, o: Outfit): Outfit {
+  return (p.body === 'skeleton' || p.body === 'golem') && p.armor === 'none' ? { ...o, torso: p.skin, pelvis: p.skin, thigh: p.skin, shin: p.skin } : o;
 }
 
 export function buildHumanoid(p: UnitParams, mats: MaterialLibrary): Humanoid {
   const b = new PartBuilder(mats);
-  const { thigh, shin, footH, legT, torsoLen, torsoW, hipW, torsoD, upperArm, forearm, armT, head, hipDrop, hipHeight } = bodyDims(p);
-  const o = outfit(p);
+  const dims = bodyDims(p);
+  const { thigh, shin, footH, legT, torsoLen, torsoW, hipW, torsoD, upperArm, forearm, armT, head, hipDrop, hipHeight } = dims;
+  const o = bareBones(p, outfit(p));
+  const skeleton = p.body === 'skeleton';
+  // a skeleton's bare limbs are thin bones
+  const limb = (ramp: RampName) => (skeleton && ramp === p.skin ? 0.5 : 1);
+  const legless = p.body === 'ghost' || p.body === 'slime';
   const items = handItems(p);
 
   const joints = Object.fromEntries(JOINTS.map((name) => [name, new Group()])) as Record<JointName, Group>;
@@ -81,20 +112,41 @@ export function buildHumanoid(p: UnitParams, mats: MaterialLibrary): Humanoid {
   const { hips, spine } = joints;
   link(body, hips, [0, hipHeight, 0]);
   markBody(b.box(hips, o.pelvis, [hipW * 0.9, 0.16, torsoD * 0.95], [0, 0, 0]));
-  if (o.robe && p.body !== 'ghost') {
+  if (o.robe && !legless) {
     // flares from the waist to the knees; the cloth-covered shins below read as its hem
     const skirt = thigh * 0.95;
-    b.taper(hips, p.cloth, hipW * 0.6, hipW * 0.8, skirt, [0, 0.04 - skirt / 2, 0]).scale.z = torsoD / hipW;
+    b.taper(hips, o.torso, hipW * 0.6, hipW * 0.8, skirt, [0, 0.04 - skirt / 2, 0]).scale.z = torsoD / hipW;
+  }
+  if (p.body === 'slime') {
+    // a blob of goo from the hips to the ground, a few drips on it
+    const r = hipW * 0.75;
+    const blob = b.mesh(hips, new SphereGeometry(r, 10, 8), p.skin, [0, -hipHeight * 0.45, 0]);
+    blob.scale.y = (hipHeight * 0.5) / r;
+    for (const [x, z] of [[0.6, 0.5], [-0.5, 0.6], [0.2, -0.7]]) b.cone(hips, p.skin, r * 0.15, r * 0.5, [x * r, -hipHeight * 0.68, z * r], [180, 0, 0]);
   }
 
   link(hips, spine, [0, 0.06, 0]);
-  markBody(b.box(spine, o.torso, [(hipW + torsoW) / 2 * 0.88, torsoLen * 0.5, torsoD * 0.92], [0, torsoLen * 0.25, 0]));
-  markBody(b.box(spine, o.torso, [torsoW, torsoLen * 0.55, torsoD], [0, torsoLen * 0.72, 0]));
-  if (p.body !== 'ghost') b.box(spine, 'leather', [hipW * 0.92, 0.06, torsoD * 0.98], [0, 0.02, 0]); // belt
+  if (skeleton && o.torso === p.skin) {
+    // a backbone and ribs in place of a chest
+    markBody(b.box(spine, p.skin, [0.07, torsoLen, 0.07], [0, torsoLen / 2, -torsoD * 0.3]));
+    for (const y of [0.45, 0.6, 0.75, 0.9]) markBody(b.box(spine, p.skin, [torsoW * (0.6 + 0.3 * y), 0.045, torsoD * 0.85], [0, torsoLen * y, 0]));
+    markBody(b.box(spine, p.skin, [torsoW, 0.05, 0.07], [0, torsoLen - 0.02, 0]));
+  } else {
+    markBody(b.box(spine, o.torso, [(hipW + torsoW) / 2 * 0.88, torsoLen * 0.5, torsoD * 0.92], [0, torsoLen * 0.25, 0]));
+    markBody(b.box(spine, o.torso, [torsoW, torsoLen * 0.55, torsoD], [0, torsoLen * 0.72, 0]));
+  }
+  if (!legless && !skeleton) b.box(spine, 'leather', [hipW * 0.92, 0.06, torsoD * 0.98], [0, 0.02, 0]); // belt
+  if (p.body === 'hunchback') markBody(b.mesh(spine, new SphereGeometry(torsoW * 0.45, 8, 6), o.torso, [0, torsoLen * 0.78, -torsoD * 0.42]));
+  if (p.body === 'golem') {
+    for (const [x, y, r] of [[0.15, 0.7, 30], [-0.2, 0.45, -20], [0.05, 0.3, 60]]) b.box(spine, p.magic, [0.03, torsoLen * 0.3, 0.02], [x * torsoW, torsoLen * y, torsoD / 2 + 0.01], [0, 0, r]);
+  }
+  if (p.body === 'mummy') {
+    for (const [y, r] of [[0.2, 8], [0.45, -6], [0.7, 5], [0.9, -8]]) b.box(spine, 'tawny', [torsoW * 1.02, 0.03, torsoD * 1.04], [0, torsoLen * y, 0], [0, 0, r]);
+  }
   if (o.tabard) {
     b.box(spine, p.cloth, [torsoW * 0.62, torsoLen * 0.95, torsoD + 0.03], [0, torsoLen * 0.42, 0]);
   }
-  if ([items.L, items.R].some((i) => itemKind(i) === 'bow' || i === 'crossbow')) buildQuiver(b, spine, torsoLen, torsoD);
+  if (p.back === 'quiver' || [items.L, items.R].some((i) => itemKind(i) === 'bow' || i === 'crossbow')) buildQuiver(b, spine, torsoLen, torsoD);
 
   // cape joints always exist so poses can set them; they're just empty without a cape
   link(spine, joints.cape, [0, torsoLen - 0.04, -torsoD / 2 - 0.04]);
@@ -127,15 +179,37 @@ export function buildHumanoid(p: UnitParams, mats: MaterialLibrary): Humanoid {
   b.box(load, 'bone', [torsoW * 0.8, torsoLen * 0.8, torsoD * 1.15], [0, -torsoLen * 0.1, -torsoD * 0.25], [-15, 0, 0]);
   b.box(load, 'leather', [torsoW * 0.3, 0.07, torsoD * 0.5], [0, torsoLen * 0.32, torsoD * 0.05]); // tied neck
 
-  link(spine, joints.head, [0, torsoLen, 0]);
+  // a hunchback's head is thrust forward and down from the hump
+  link(spine, joints.head, p.body === 'hunchback' ? [0, torsoLen - 0.05, torsoD * 0.35] : [0, torsoLen, 0]);
   markBody(b.box(joints.head, p.skin, [head * 0.45, 0.06, head * 0.45], [0, 0.03, 0])); // neck
   const headCenter = 0.05 + head / 2;
   markBody(b.box(joints.head, p.skin, [head, head * 1.05, head], [0, headCenter, 0]));
   buildHelmet(b, joints.head, p.helmet, { size: head, centerY: headCenter }, p);
   buildFace(b, joints.head, { size: head, centerY: headCenter }, p);
-  if (p.glowEyes) {
+  buildHorns(b, joints.head, { size: head, centerY: headCenter }, p);
+  if (skeleton) {
+    // eye sockets, a nose hole and a row of teeth
+    for (const side of [1, -1]) b.box(joints.head, 'dark', [head * 0.26, head * 0.22, 0.02], [side * head * 0.22, headCenter + head * 0.05, head / 2 + 0.005]);
+    b.box(joints.head, 'dark', [head * 0.12, head * 0.14, 0.02], [0, headCenter - head * 0.14, head / 2 + 0.005]);
+    b.box(joints.head, 'dark', [head * 0.55, head * 0.05, 0.02], [0, headCenter - head * 0.33, head / 2 + 0.005]);
+  }
+  if (p.body === 'mummy') {
+    for (const [y, r] of [[0.35, 8], [0.12, -6], [-0.2, 5], [-0.4, -8]]) b.box(joints.head, 'tawny', [head * 1.03, head * 0.06, head * 1.03], [0, headCenter + head * y, 0], [0, 0, r]);
+  }
+  if (p.body === 'golem') b.box(joints.head, p.magic, [head * 0.04, head * 0.4, 0.02], [-head * 0.3, headCenter + head * 0.2, head / 2 + 0.01], [0, 0, 20]);
+  if (p.glowEyes && p.face !== 'cyclops') {
     for (const side of [1, -1]) b.box(joints.head, p.magic, [head * 0.2, head * 0.13, 0.03], [side * head * 0.22, headCenter + head * 0.05, head / 2 + 0.01]);
   }
+
+  /** Upper arm, forearm and fist; a skeleton's bare bones are thin, a golem's fists huge. */
+  const fist = p.body === 'golem' ? 1.35 : 1;
+  const buildArm = (shoulder: Group, elbow: Group, hand: Group, up: RampName, fore: RampName, handRamp: RampName) => {
+    markBody(b.box(shoulder, up, [armT * limb(up), upperArm, armT * limb(up)], [0, -upperArm / 2, 0]));
+    link(shoulder, elbow, [0, -upperArm, 0]);
+    markBody(b.box(elbow, fore, [armT * 0.92 * limb(fore), forearm, armT * 0.92 * limb(fore)], [0, -forearm / 2, 0]));
+    link(elbow, hand, [0, -forearm, 0]);
+    markBody(b.box(hand, handRamp, [armT * 1.15 * fist, armT * 1.15 * fist, armT * 1.15 * fist], [0, -armT * 0.4, 0]));
+  };
 
   const grips = {} as Record<Hand, Group>;
   const muzzles: Humanoid['muzzles'] = {};
@@ -145,13 +219,14 @@ export function buildHumanoid(p: UnitParams, mats: MaterialLibrary): Humanoid {
     const elbow = joints[`elbow${side}`];
     const hand = joints[`hand${side}`];
     link(spine, shoulder, [x, torsoLen - armT * 0.6, 0]);
-    markBody(b.box(shoulder, o.upperArm, [armT, upperArm, armT], [0, -upperArm / 2, 0]));
+    const iron = side === 'L' && p.arms === 'prosthetic';
+    const forearmRamp = iron ? p.metal : o.forearm;
+    buildArm(shoulder, elbow, hand, o.upperArm, forearmRamp, iron ? p.metal : p.skin);
     if (o.pauldrons) b.box(shoulder, p.metal, [armT * 1.6, armT * 0.9, armT * 1.6], [0, 0, 0]);
-    link(shoulder, elbow, [0, -upperArm, 0]);
-    markBody(b.box(elbow, o.forearm, [armT * 0.92, forearm, armT * 0.92], [0, -forearm / 2, 0]));
-    if (o.robe) b.box(elbow, p.cloth, [armT * 1.4, forearm * 0.45, armT * 1.4], [0, -forearm * 0.72, 0]); // bell sleeve
-    link(elbow, hand, [0, -forearm, 0]);
-    markBody(b.box(hand, p.skin, [armT * 1.15, armT * 1.15, armT * 1.15], [0, -armT * 0.4, 0]));
+    if (p.body === 'golem') b.box(shoulder, p.skin, [armT * 1.35, armT * 1.1, armT * 1.35], [0, armT * 0.2, 0], [0, 30, 10]);
+    if (p.body === 'mummy') b.box(elbow, 'tawny', [armT * 1.0, 0.03, armT * 1.0], [0, -forearm * 0.5, 0], [0, 0, 12]);
+    if (o.robe) b.box(elbow, o.torso, [armT * 1.4, forearm * 0.45, armT * 1.4], [0, -forearm * 0.72, 0]); // bell sleeve
+    if (iron) b.box(elbow, 'dark', [armT * 1.05, armT * 0.3, armT * 1.05], [0, 0, 0]); // the strap at the elbow
 
     const grip = new Group();
     grip.name = `grip${side}`;
@@ -189,20 +264,41 @@ export function buildHumanoid(p: UnitParams, mats: MaterialLibrary): Humanoid {
     if (flash && smoke) muzzles[side] = { flash, smoke };
   }
 
-  // a ghost's legs are joints without meshes, so every pose still works on it
-  const ghost = p.body === 'ghost';
+  // a second pair of arms under the first, empty-handed, copying its every move
+  const extraArms: Humanoid['extraArms'] = [];
+  if (p.body === 'fourArms') {
+    for (const side of ['L', 'R'] as const) {
+      const x = (side === 'L' ? 1 : -1) * (torsoW / 2 + armT / 2);
+      const [shoulder, elbow, hand] = [new Group(), new Group(), new Group()];
+      link(spine, shoulder, [x, torsoLen * 0.5, 0]);
+      buildArm(shoulder, elbow, hand, o.upperArm, o.forearm, p.skin);
+      extraArms.push(
+        { src: joints[`shoulder${side}`], dst: shoulder, splay: 15 },
+        { src: joints[`elbow${side}`], dst: elbow, splay: 0 },
+        { src: joints[`hand${side}`], dst: hand, splay: 0 },
+      );
+    }
+  }
+
+  // a ghost's or a slime's legs are joints without meshes, so every pose still works on it
   for (const side of ['L', 'R'] as const) {
     const x = (side === 'L' ? 1 : -1) * hipW * 0.24;
     const hip = joints[`hip${side}`];
     const knee = joints[`knee${side}`];
     link(hips, hip, [x, -hipDrop, 0]);
     link(hip, knee, [0, -thigh, 0]);
-    if (ghost) continue;
-    markBody(b.box(hip, o.thigh, [legT, thigh, legT], [0, -thigh / 2, 0]));
-    markBody(b.box(knee, o.shin, [legT * 0.92, shin, legT * 0.92], [0, -shin / 2, 0]));
-    b.box(knee, 'leather', [legT * 1.05, footH, legT * 1.7], [0, -shin - footH / 2, legT * 0.3]); // foot
+    if (legless) continue;
+    const wear = buildLegWear(b, knee, side, p, dims);
+    markBody(b.box(hip, o.thigh, [legT * limb(o.thigh), thigh, legT * limb(o.thigh)], [0, -thigh / 2, 0]));
+    if (wear.shin) markBody(b.box(knee, o.shin, [legT * 0.92 * limb(o.shin), shin, legT * 0.92 * limb(o.shin)], [0, -shin / 2, 0]));
+    if (wear.foot) b.box(knee, wear.foot, [legT * 1.05, footH, legT * 1.7], [0, -shin - footH / 2, legT * 0.3]); // foot
+    if (p.body === 'mummy') b.box(knee, 'tawny', [legT * 0.96, 0.03, legT * 0.96], [0, -shin * 0.5, 0], [0, 0, -10]);
   }
 
+  buildGear(b, { ...joints }, p, dims);
+  buildArmorExtras(b, { ...joints }, p, dims);
+
+  const ghost = p.body === 'ghost';
   // the wisp narrows to a point well short of the ground, leaving a gap over the shadow
   link(hips, joints.tail, [0, -0.04, 0]);
   if (ghost) {
@@ -236,7 +332,7 @@ export function buildHumanoid(p: UnitParams, mats: MaterialLibrary): Humanoid {
   }
 
   if (p.rusty) mats.rustMetal(root);
-  return { root, body, joints, hipHeight, fx, load, shadow, grips, muzzles, skull: { center: [0, headCenter, 0], size: head * 1.05 } };
+  return { root, body, joints, hipHeight, fx, load, shadow, grips, muzzles, skull: { center: [0, headCenter, 0], size: head * 1.05 }, extraArms };
 }
 
 export function applyPose(unit: Humanoid, pose: Pose): void {
@@ -246,6 +342,10 @@ export function applyPose(unit: Humanoid, pose: Pose): void {
     const mirror = name.endsWith('R') ? -1 : 1;
     j.rotation.set(-pitch * DEG, mirror * yaw * DEG, mirror * roll * DEG);
     j.position.copy(j.userData.rest);
+  }
+  for (const { src, dst, splay } of unit.extraArms) {
+    dst.rotation.copy(src.rotation);
+    dst.rotation.z += (src.name.endsWith('R') ? -1 : 1) * splay * DEG;
   }
   unit.body.rotation.y = (pose.turn ?? 0) * DEG;
   const [x, y, z] = pose.hips ?? [0, 0, 0];
@@ -282,6 +382,8 @@ export function applyPose(unit: Humanoid, pose: Pose): void {
  * rot away. Armour, helmets, weapons, shields and tusks are left lying with the bones.
  */
 export function humanoidDecay(p: UnitParams): DecayRecipe {
+  // a skeleton is bones already; a golem is stone
+  if (p.body === 'skeleton' || p.body === 'golem') return { flesh: [], rotted: 'rotSkin', bare: 'bone', thin: 1, keep: [...METAL_RAMPS, 'wood', 'bone', 'dark', p.skin], soft: { rot: 'hair', bare: 'hide' } };
   return { flesh: [p.skin], rotted: 'rotSkin', bare: 'bone', thin: 0.5, keep: [...METAL_RAMPS, 'wood', 'bone', 'dark'], soft: { rot: 'hair', bare: 'hide' } };
 }
 

@@ -105,6 +105,8 @@ export const MAGIC_RAMPS: RampName[] = ['arcane', 'holy', 'venom', 'fire'];
 
 /** Skins as the GUI lists them, lightest to darkest, then the inhuman and the undead. */
 export const SKIN_CHOICES: RampName[] = ['paleSkin', 'skin', 'darkSkin', 'greenSkin', 'nightSkin', 'rotSkin', 'ghost'];
+/** Skins for creatures, listed after the others: bone, stone, scales, a demon's red, an ogre's tan, a slime's green. */
+export const CREATURE_SKINS: RampName[] = ['bone', 'fur', 'scales', 'red', 'tawny', 'green'];
 /**
  * Every ramp in the order the GUI lists them where any ramp goes (hair, a loaded model's
  * materials): natural hair colours first, dark to light, then dyes, magic, metals and skins.

@@ -83,6 +83,9 @@ export interface KindDef<P> {
 // legs swinging ±28° walking cover about 1.9 leg lengths a loop; running, with a moment in the air, about 2.8
 const legs = (hip: number) => ({ walk: 1.9 * hip, run: 2.8 * hip });
 
+// a spider's eight legs sweep wide for how low it sits
+const spiderLegs = (hip: number) => ({ walk: 2.3 * hip, run: 3.2 * hip });
+
 const THROWN: Record<ThrowItem, Projectile> = { javelin: 'javelin', bomb: 'bomb', throwingAxe: 'throwingAxe' };
 
 /**
@@ -158,7 +161,7 @@ const beast: KindDef<BeastParams> = {
       portraitHead: { joint: b.joints.head, ...b.skull },
       portraitHide: [],
       portraitTurn: BEAST_PORTRAIT_TURN,
-      playground: () => ({ stride: legs(b.hipHeight), attack: null, cast: p.breath ? 'fireball' : null, channel: p.breath }),
+      playground: () => ({ stride: (p.spider ? spiderLegs : legs)(b.hipHeight), attack: null, cast: p.breath ? 'fireball' : null, channel: p.breath }),
       dispose: () => disposeBeast(b),
     };
   },

@@ -38,6 +38,11 @@ export interface BeastParams {
   snoutLength: number;
   /** A hooked yellow beak instead of a snout, snoutLength long. */
   beak: boolean;
+  /**
+   * Eight jointed legs, a big abdomen, a cluster of eyes and fangs, in place of the four-legged
+   * body; ears, horns, tail and wings are left off.
+   */
+  spider: boolean;
   tailLength: number;
   tailThickness: number;
   ears: Ears;
@@ -97,6 +102,12 @@ export interface BeastDims {
 /** How high a flying beast's body hovers above where it would stand, per unit of size. */
 export const BEAST_HOVER = 0.45;
 
+/** At rest: degrees a spider's thighs rise above level, and its shins lean out from upright. */
+export const SPIDER_THIGH = 40;
+export const SPIDER_SHIN = 30;
+/** How high a spider's abdomen reaches above its leg joints, in body depths. */
+export const SPIDER_TOP = 1.3;
+
 export function beastDims(p: BeastParams): BeastDims {
   const S = p.size;
   const upperLeg = 0.24 * S * p.legLength;
@@ -104,6 +115,10 @@ export function beastDims(p: BeastParams): BeastDims {
   const paw = 0.05 * S;
   const splay = 70 * p.sprawl;
   const head = 0.25 * S * p.headSize;
+  // a spider's thighs rise from the body and its long shins reach back down
+  const femur = 0.32 * S * p.legLength;
+  const tibia = 0.52 * S * p.legLength;
+  const spiderHip = tibia * Math.cos(SPIDER_SHIN * (Math.PI / 180)) - femur * Math.sin(SPIDER_THIGH * (Math.PI / 180));
   const length = 0.62 * S * p.bodyLength;
   const width = 0.38 * S * p.bulk;
   const span = 0.8 * (length + width) * p.wingSize;
@@ -111,17 +126,17 @@ export function beastDims(p: BeastParams): BeastDims {
     length,
     depth: 0.3 * S * p.bodyDepth * p.bulk,
     width,
-    upperLeg,
-    lowerLeg,
+    upperLeg: p.spider ? femur : upperLeg,
+    lowerLeg: p.spider ? tibia : lowerLeg,
     paw,
-    legT: 0.11 * S * p.bulk,
+    legT: (p.spider ? 0.075 : 0.11) * S * p.bulk,
     splay,
     neck: 0.22 * S * p.neckLength,
     head,
     snout: 0.75 * head * p.snoutLength,
     tailSeg: (0.6 * S * p.tailLength) / 3,
     tailT: 0.1 * S * p.tailThickness,
-    hipHeight: upperLeg * Math.cos((splay * Math.PI) / 180) + lowerLeg + paw,
+    hipHeight: p.spider ? spiderHip : upperLeg * Math.cos((splay * Math.PI) / 180) + lowerLeg + paw,
     wingInner: 0.42 * span,
     wingOuter: 0.58 * span,
     wingChord: 0.6 * length * p.wingSize,
@@ -140,6 +155,7 @@ const BASE: BeastParams = {
   headSize: 1,
   snoutLength: 1,
   beak: false,
+  spider: false,
   tailLength: 1,
   tailThickness: 1,
   ears: 'pointed',
@@ -396,6 +412,89 @@ export const BEAST_PRESETS: Record<string, BeastParams> = {
     accent: 'dark',
     magic: 'fire',
     breath: true,
+    glowEyes: true,
+  },
+  fox: { ...BASE, size: 0.8, bulk: 0.8, legLength: 0.9, snoutLength: 1.1, tailLength: 1.3, tailThickness: 1.6, hide: 'rust', belly: 'bone' },
+  sheep: {
+    ...BASE,
+    size: 0.9,
+    bulk: 1.4,
+    bodyDepth: 1.2,
+    legLength: 0.75,
+    neckLength: 0.6,
+    snoutLength: 0.8,
+    tailLength: 0.25,
+    tailThickness: 1.2,
+    ears: 'floppy',
+    hide: 'bone',
+    belly: 'bone',
+  },
+  cow: {
+    ...BASE,
+    size: 1.2,
+    bulk: 1.35,
+    bodyDepth: 1.15,
+    legLength: 0.85,
+    neckLength: 0.7,
+    headSize: 1.1,
+    snoutLength: 1.1,
+    tailLength: 1.1,
+    tailThickness: 0.35,
+    ears: 'floppy',
+    horns: 'horns',
+    hide: 'leather',
+    belly: 'bone',
+  },
+  direRat: {
+    ...BASE,
+    size: 1.1,
+    bulk: 1.2,
+    bodyDepth: 1.1,
+    legLength: 0.55,
+    neckLength: 0.4,
+    snoutLength: 1.2,
+    tailLength: 1.4,
+    tailThickness: 0.4,
+    ears: 'round',
+    back: 'ridge',
+    hide: 'hair',
+    belly: 'paleSkin',
+    accent: 'dark',
+    glowEyes: true,
+  },
+  spider: {
+    ...REPTILE,
+    spider: true,
+    size: 1.25,
+    bodyLength: 0.9,
+    bodyDepth: 0.8,
+    legLength: 1,
+    sprawl: 1,
+    neckLength: 0.2,
+    headSize: 0.9,
+    barding: 'saddle',
+    hide: 'hair',
+    belly: 'dark',
+    accent: 'leather',
+    magic: 'venom',
+    glowEyes: true,
+  },
+  widow: {
+    ...REPTILE,
+    spider: true,
+    size: 1.15,
+    bulk: 0.9,
+    bodyLength: 0.9,
+    bodyDepth: 0.95,
+    legLength: 1.1,
+    sprawl: 1,
+    neckLength: 0.2,
+    headSize: 0.85,
+    barding: 'collar',
+    hide: 'dark',
+    belly: 'dark',
+    accent: 'red',
+    magic: 'fire',
     glowEyes: true,
   },
 };

@@ -13,7 +13,7 @@ import { kindDef, KINDS, type AnyParams, type Kind } from './subjects';
 import { BACKS, BARDINGS, BEAST_PRESETS, EARS, HORNS, WINGS, type BeastParams } from './unit/beast-params';
 import { DEFAULT_BUILDING, ROOFS, STYLES, type BuildingParams } from './unit/building-params';
 import { copyMounted, MOUNTED_PRESETS } from './unit/mounted';
-import { ARMORS, BEARDS, BODIES, CAPES, EAR_STYLES, FACES, GAITS, HAIR_STYLES, HAND_ITEMS, HELMETS, PRESETS, TEETH, type UnitParams } from './unit/params';
+import { ARM_WEAR, ARMORS, BACK_ITEMS, BEARDS, BODIES, CAPES, CHESTS, EAR_STYLES, FACES, GAITS, HAIR_STYLES, HAND_ITEMS, HELMETS, LEG_WEAR, PRESETS, SHOULDERS, TEETH, UNIT_HORNS, UNIT_TAILS, UNIT_WINGS, WAISTS, type UnitParams } from './unit/params';
 import { VEHICLE_PRESETS, WEAPONS, type VehicleParams } from './unit/vehicle-params';
 
 /** Animations an export includes until unchecked; the rest (spells, work) only for units that need them. */
@@ -85,6 +85,15 @@ const UNIT_CHOICES: Record<string, readonly unknown[]> = {
   beard: BEARDS,
   teeth: TEETH,
   ears: EAR_STYLES,
+  horns: UNIT_HORNS,
+  back: BACK_ITEMS,
+  wings: UNIT_WINGS,
+  shoulders: SHOULDERS,
+  chest: CHESTS,
+  waist: WAISTS,
+  arms: ARM_WEAR,
+  legs: LEG_WEAR,
+  tail: UNIT_TAILS,
   armor: ARMORS,
   rightHand: HAND_ITEMS,
   leftHand: HAND_ITEMS,

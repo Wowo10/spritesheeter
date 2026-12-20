@@ -16,26 +16,177 @@ export const HELMETS = [
   'featherCap',
   'plagueMask',
   'chefHat',
+  // helmets
+  'kettleHat',
+  'bascinet',
+  'greatHelm',
+  'sallet',
+  'barbute',
+  'morion',
+  'centurion',
+  'spartan',
+  'kabuto',
+  'pickelhaube',
+  'gladiator',
+  'wingedHelm',
+  'skullHelm',
+  'dragonHelm',
+  'orcHelm',
+  // cloth and hats
+  'turban',
+  'fez',
+  'jester',
+  'beret',
+  'topHat',
+  'bowler',
+  'cowboy',
+  'sombrero',
+  'conicalHat',
+  'ushanka',
+  'beanie',
+  'nightcap',
+  'headband',
+  'kerchief',
+  'wimple',
+  'executionerHood',
+  'cowl',
+  // ceremonial
+  'mitre',
+  'nemes',
+  'laurel',
+  'circlet',
+  'tiara',
+  'halo',
+  'warBonnet',
+  'druidAntlers',
+  'flowerCrown',
+  // pelts and trophies
+  'wolfPelt',
+  'bearHood',
+  'lionHood',
+  'deerSkull',
+  'pot',
 ] as const;
+/** The headgear random units are drawn from; the rest came later, and are drawn last (see randomUnit). */
+const FIRST_HELMETS = HELMETS.slice(0, HELMETS.indexOf('chefHat') + 1);
 /**
  * Worn on the face, under or over any headgear; a full helm or a mask hides all but the eyepatch
  * and third eye. bandit: a cloth over the nose and mouth; warPaint: stripes down through the eyes
  * in the cloth colour; thirdEye: a glowing eye on the brow, in the magic colour.
  */
-export const FACES = ['none', 'eyepatch', 'monocle', 'spectacles', 'goggles', 'blindfold', 'bandit', 'scar', 'warPaint', 'earrings', 'thirdEye'] as const;
+export const FACES = [
+  'none',
+  'eyepatch',
+  'monocle',
+  'spectacles',
+  'goggles',
+  'blindfold',
+  'bandit',
+  'scar',
+  'warPaint',
+  'earrings',
+  'thirdEye',
+  // masks: all but the domino hide the mouth, as the bandit's cloth does
+  'skullMask',
+  'tribalMask',
+  'dominoMask',
+  'oniMask',
+  'porcelainMask',
+  'gasMask',
+  'beakMask',
+  'veil',
+  'ninjaWrap',
+  'bandages',
+  // marks
+  'tattoos',
+  'freckles',
+  'runes',
+  'blush',
+  'stitches',
+  'cracks',
+  'cyclops',
+  // extras
+  'noseRing',
+  'pipe',
+  'cigar',
+  'straw',
+  'rose',
+  'lipRing',
+  'gem',
+  'glowVisor',
+] as const;
+/** Faces that show over whatever covers the face: a full helm or a mask. */
+export const FACES_OVER: readonly Face[] = ['eyepatch', 'thirdEye', 'glowVisor'];
 /** In the hair colour; a full helm or a mask leaves only what hangs below the chin. */
-export const BEARDS = ['none', 'moustache', 'goatee', 'full', 'long'] as const;
+export const BEARDS = ['none', 'moustache', 'goatee', 'full', 'long', 'braided', 'forked', 'muttonChops', 'stubble', 'handlebar', 'fuManchu', 'chinstrap', 'pointed', 'mighty', 'beaded', 'tentacles'] as const;
 /** tusks: up from the lower jaw, orc-style; fangs: down from the upper lip. */
-export const TEETH = ['none', 'tusks', 'fangs'] as const;
+export const TEETH = ['none', 'tusks', 'fangs', 'oneTusk', 'buckTeeth', 'sabreFangs', 'goldTooth'] as const;
 /** plain: none sticking out; pointed: short points; long: big ears out to the sides. */
-export const EAR_STYLES = ['plain', 'pointed', 'long'] as const;
-export const ARMORS = ['none', 'leather', 'chain', 'plate', 'robe'] as const;
+export const EAR_STYLES = ['plain', 'pointed', 'long', 'elf', 'bat', 'cat', 'droopy', 'torn'] as const;
+/** On the head, through most headgear: curling ram's horns, a demon's, an imp's nubs, a unicorn's, antlers, an insect's feelers. */
+export const UNIT_HORNS = ['none', 'ram', 'demon', 'imp', 'unicorn', 'antlers', 'antennae'] as const;
+export const ARMORS = ['none', 'leather', 'chain', 'plate', 'robe', 'scale', 'brigandine', 'hide', 'gambeson', 'samurai', 'ornate', 'rags', 'habit', 'bone'] as const;
+const FIRST_ARMORS = ARMORS.slice(0, 5);
 export const CAPES = ['none', 'long', 'broad'] as const;
-export const HAIR_STYLES = ['short', 'long', 'afro', 'mohawk', 'bald'] as const;
+export const HAIR_STYLES = [
+  'short',
+  'long',
+  'afro',
+  'mohawk',
+  'bald',
+  // tied
+  'ponytail',
+  'highPonytail',
+  'topknot',
+  'chonmage',
+  'bun',
+  'twinBuns',
+  'twinBraids',
+  'braid',
+  'pigtails',
+  'templeBraids',
+  // loose
+  'spiky',
+  'wildMane',
+  'curtains',
+  'bob',
+  'pompadour',
+  'dreadlocks',
+  'cornrows',
+  'fringe',
+  'sideShave',
+  // shaved
+  'tonsure',
+  'scalpLock',
+  // magic
+  'flaming',
+  'smoking',
+  'floating',
+  'crystal',
+  'snakes',
+] as const;
+const FIRST_HAIR_STYLES = HAIR_STYLES.slice(0, 5);
+/** Worn on the back. A quiver is also put on anyone holding a bow or crossbow. */
+export const BACK_ITEMS = ['none', 'quiver', 'backpack', 'bedroll', 'backSword', 'backShield', 'firewood', 'sack', 'tank', 'sashimono', 'cross'] as const;
+/** From the shoulder blades: feathered, leathery, an insect's or a fairy's. They don't flap. */
+export const UNIT_WINGS = ['none', 'angel', 'bat', 'insect', 'fairy'] as const;
+export const SHOULDERS = ['none', 'pauldrons', 'spikedPauldrons', 'furMantle', 'skulls', 'epaulettes', 'parrot'] as const;
+export const CHESTS = ['none', 'tabard', 'sash', 'bandolier', 'toothNecklace', 'holySymbol', 'apron', 'breastplate'] as const;
+export const WAISTS = ['none', 'pouches', 'potions', 'kilt', 'loincloth', 'furSkirt', 'scabbard', 'keys'] as const;
+/** gauntlet: one big iron fist (right); prosthetic: an iron left forearm and hand. */
+export const ARM_WEAR = ['none', 'bracers', 'bandages', 'gauntlet', 'prosthetic'] as const;
+/** pegLeg: the right shin is a wooden peg. */
+export const LEG_WEAR = ['none', 'pegLeg', 'furBoots', 'sandals', 'bareFeet'] as const;
+export const UNIT_TAILS = ['none', 'demon', 'cat', 'lizard', 'fox'] as const;
 /** walk; float: hovers above the ground, legs dangling; shamble: lurches along dragging the right leg. */
 export const GAITS = ['walk', 'float', 'shamble'] as const;
-/** ghost: no legs, the body trails off into a wisp below the hips. */
-export const BODIES = ['normal', 'ghost'] as const;
+/**
+ * ghost: no legs, the body trails off into a wisp below the hips; skeleton: bare bones, ribs
+ * showing where there's no armour; golem: stone, big fists, cracks glowing in the magic colour;
+ * slime: no legs, a blob of goo from the hips down; mummy: wrapped in bandages; fourArms: a
+ * second pair of arms below the first, moving with it; hunchback: a hump, the head thrust forward.
+ */
+export const BODIES = ['normal', 'ghost', 'skeleton', 'golem', 'slime', 'mummy', 'fourArms', 'hunchback'] as const;
 
 export const HAND_ITEMS = [
   'none',
@@ -113,6 +264,15 @@ export type Cape = (typeof CAPES)[number];
 export type HairStyle = (typeof HAIR_STYLES)[number];
 export type Gait = (typeof GAITS)[number];
 export type Body = (typeof BODIES)[number];
+export type UnitHorns = (typeof UNIT_HORNS)[number];
+export type BackItem = (typeof BACK_ITEMS)[number];
+export type UnitWings = (typeof UNIT_WINGS)[number];
+export type Shoulders = (typeof SHOULDERS)[number];
+export type Chest = (typeof CHESTS)[number];
+export type Waist = (typeof WAISTS)[number];
+export type ArmWear = (typeof ARM_WEAR)[number];
+export type LegWear = (typeof LEG_WEAR)[number];
+export type UnitTail = (typeof UNIT_TAILS)[number];
 export type ShieldItem = 'roundShield' | 'kiteShield' | 'towerShield' | 'buckler' | 'boardShield';
 /** Held over the open palm, glowing in the magic colour. */
 export type OrbItem = 'orb' | 'skull' | 'lantern' | 'spellbook';
@@ -141,7 +301,16 @@ export interface UnitParams {
   beard: Beard;
   teeth: Teeth;
   ears: EarStyle;
+  horns: UnitHorns;
   armor: Armor;
+  back: BackItem;
+  wings: UnitWings;
+  shoulders: Shoulders;
+  chest: Chest;
+  waist: Waist;
+  arms: ArmWear;
+  legs: LegWear;
+  tail: UnitTail;
   rightHand: HandItem;
   leftHand: HandItem;
   skin: RampName;
@@ -340,6 +509,15 @@ const BASE: UnitParams = {
   beard: 'none',
   teeth: 'none',
   ears: 'plain',
+  horns: 'none',
+  back: 'none',
+  wings: 'none',
+  shoulders: 'none',
+  chest: 'none',
+  waist: 'none',
+  arms: 'none',
+  legs: 'none',
+  tail: 'none',
 };
 
 export const PRESETS: Record<string, UnitParams> = {
@@ -476,6 +654,30 @@ export const PRESETS: Record<string, UnitParams> = {
   bomber: { ...BASE, face: 'goggles', helmet: 'bandana', armor: 'none', rightHand: 'bomb', leftHand: 'none', hairStyle: 'short', hair: 'dark' },
   buccaneer: { ...BASE, face: 'earrings', beard: 'moustache', bulk: 0.95, helmet: 'tricorn', armor: 'none', rightHand: 'pistol', leftHand: 'sabre', hairStyle: 'long', hair: 'dark' },
   musketeer: { ...BASE, helmet: 'featherCap', armor: 'chain', rightHand: 'musket', leftHand: 'none', cape: 'long' },
+  paladin: { ...BASE, bulk: 1.2, helmet: 'full', armor: 'plate', rightHand: 'warhammer', leftHand: 'towerShield', metal: 'silver', magic: 'holy', cape: 'long' },
+  necromancer: { ...BASE, bulk: 0.85, height: 1.05, helmet: 'hood', armor: 'robe', rightHand: 'staff', leftHand: 'skull', skin: 'paleSkin', cloth: 'dark', capeColor: 'team', cape: 'long', magic: 'venom', glowEyes: true },
+  executioner: { ...BASE, bulk: 1.35, shoulderWidth: 1.12, armThickness: 1.15, helmet: 'hood', armor: 'leather', rightHand: 'greataxe', leftHand: 'none' },
+  assassin: { ...BASE, bulk: 0.85, face: 'bandit', helmet: 'hood', armor: 'leather', rightHand: 'sabre', leftHand: 'dagger', cape: 'long', capeColor: 'dark' },
+  king: { ...BASE, bulk: 1.15, beard: 'full', helmet: 'crown', armor: 'robe', rightHand: 'greatsword', leftHand: 'none', metal: 'gold', cape: 'broad', capeColor: 'red' },
+  plagueDoctor: { ...BASE, bulk: 0.9, helmet: 'plagueMask', armor: 'robe', rightHand: 'staff', leftHand: 'lantern', cloth: 'dark', capeColor: 'team', cape: 'long', magic: 'venom' },
+  cook: { ...BASE, beard: 'moustache', bulk: 1.3, helmet: 'chefHat', armor: 'none', rightHand: 'cleaver', leftHand: 'fryingPan' },
+  fisherman: { ...BASE, beard: 'full', bulk: 0.95, helmet: 'strawHat', armor: 'none', rightHand: 'fishingRod', leftHand: 'none' },
+  standardBearer: { ...BASE, height: 1.05, helmet: 'cap', armor: 'plate', rightHand: 'banner', leftHand: 'none' },
+  skeleton: { ...BASE, bulk: 0.9, helmet: 'none', hairStyle: 'bald', armor: 'none', rightHand: 'sword', leftHand: 'buckler', skin: 'bone', metal: 'rust', body: 'skeleton', glowEyes: true, magic: 'venom' },
+  golem: { ...BASE, height: 1.2, bulk: 1.45, headSize: 0.8, shoulderWidth: 1.3, armThickness: 1.5, helmet: 'none', hairStyle: 'bald', armor: 'none', rightHand: 'none', leftHand: 'none', skin: 'fur', cloth: 'fur', body: 'golem', glowEyes: true, magic: 'arcane' },
+  slime: { ...BASE, bulk: 1.2, headSize: 1.1, helmet: 'none', hairStyle: 'bald', armor: 'none', rightHand: 'none', leftHand: 'none', skin: 'green', cloth: 'green', body: 'slime', opacity: 0.75, glowEyes: true, magic: 'venom' },
+  mummy: { ...BASE, helmet: 'none', hairStyle: 'bald', armor: 'none', rightHand: 'none', leftHand: 'none', skin: 'bone', cloth: 'bone', body: 'mummy', gait: 'shamble', glowEyes: true, magic: 'holy' },
+  insectoid: { ...BASE, bulk: 0.9, helmet: 'none', hairStyle: 'bald', horns: 'antennae', armor: 'none', rightHand: 'sabre', leftHand: 'sabre', skin: 'scales', cloth: 'scales', body: 'fourArms', teeth: 'fangs' },
+  hunchback: { ...BASE, bulk: 1.1, height: 0.9, helmet: 'none', hairStyle: 'wildMane', armor: 'rags', rightHand: 'lantern', leftHand: 'none', skin: 'paleSkin', body: 'hunchback' },
+  dwarf: { ...BASE, height: 0.8, bulk: 1.35, headSize: 1.1, legLength: 0.8, beard: 'braided', hair: 'rust', helmet: 'viking', armor: 'chain', rightHand: 'doubleAxe', leftHand: 'roundShield', waist: 'pouches' },
+  halfling: { ...BASE, height: 0.8, bulk: 0.85, headSize: 1.15, legLength: 0.85, helmet: 'none', hairStyle: 'afro', hair: 'hair', armor: 'none', rightHand: 'dagger', leftHand: 'none', legs: 'bareFeet', back: 'backpack' },
+  ogre: { ...BASE, height: 1.25, bulk: 1.45, headSize: 0.85, shoulderWidth: 1.3, armThickness: 1.4, helmet: 'none', hairStyle: 'bald', teeth: 'oneTusk', armor: 'hide', rightHand: 'club', leftHand: 'none', skin: 'tawny', waist: 'loincloth' },
+  demon: { ...BASE, bulk: 1.2, helmet: 'none', hairStyle: 'flaming', horns: 'demon', teeth: 'fangs', armor: 'none', rightHand: 'glaive', leftHand: 'none', skin: 'red', wings: 'bat', tail: 'demon', magic: 'fire', glowEyes: true },
+  angel: { ...BASE, helmet: 'halo', hairStyle: 'long', hair: 'yellow', armor: 'robe', cloth: 'bone', rightHand: 'sword', leftHand: 'none', wings: 'angel', magic: 'holy' },
+  samurai: { ...BASE, helmet: 'kabuto', face: 'oniMask', armor: 'samurai', rightHand: 'greatsword', leftHand: 'none', back: 'sashimono' },
+  druid: { ...BASE, beard: 'mighty', hair: 'bone', helmet: 'druidAntlers', armor: 'robe', cloth: 'green', rightHand: 'staff', leftHand: 'none', magic: 'venom', chest: 'toothNecklace' },
+  jester: { ...BASE, bulk: 0.85, helmet: 'jester', face: 'blush', armor: 'none', rightHand: 'club', leftHand: 'none', shoulders: 'skulls' },
+  cowboy: { ...BASE, beard: 'stubble', helmet: 'cowboy', armor: 'leather', rightHand: 'pistol', leftHand: 'none', chest: 'bandolier', face: 'cigar' },
 };
 
 /**
@@ -501,6 +703,13 @@ const SIDEARMS = HAND_ITEMS.filter((i) => itemKind(i) === 'chop' && i !== 'sickl
 /** The skins random units were first drawn from; the later ones are drawn last, so every seed keeps its other fields. */
 const FIRST_SKINS: RampName[] = ['skin', 'greenSkin', 'paleSkin'];
 const LATER_SKINS = SKIN_RAMPS.filter((r) => !FIRST_SKINS.includes(r));
+const FIRST_BEARDS = BEARDS.slice(1, 5);
+const LATER_HELMETS = HELMETS.filter((h) => !FIRST_HELMETS.includes(h) && h !== 'halo');
+const LATER_ARMORS = ARMORS.filter((a) => !FIRST_ARMORS.includes(a));
+const LATER_HAIR_STYLES = HAIR_STYLES.filter((h) => !FIRST_HAIR_STYLES.includes(h) && !['flaming', 'smoking', 'floating', 'crystal', 'snakes'].includes(h));
+const LATER_BEARDS = BEARDS.filter((b) => b !== 'none' && !FIRST_BEARDS.includes(b) && b !== 'tentacles');
+/** Masks and marks that suit anyone; the rest are kept for special units. */
+const LATER_FACES: Face[] = ['dominoMask', 'tattoos', 'freckles', 'noseRing', 'pipe', 'cigar', 'straw', 'veil', 'ninjaWrap', 'lipRing'];
 /** Faces added after the eyepatch; the blindfold and third eye are kept for special units. */
 const RANDOM_FACES: Face[] = ['monocle', 'spectacles', 'goggles', 'bandit', 'scar', 'warPaint', 'earrings'];
 
@@ -512,8 +721,8 @@ export function randomUnit(seed: number): UnitParams {
     height: round2(range(rng, 0.9, 1.12)),
     bulk: round2(range(rng, 0.85, 1.3)),
     headSize: round2(range(rng, 0.9, 1.2)),
-    helmet: pick(rng, HELMETS),
-    armor: pick(rng, ARMORS),
+    helmet: pick(rng, FIRST_HELMETS),
+    armor: pick(rng, FIRST_ARMORS),
     rightHand: archer ? 'none' : pick(rng, WEAPONS),
     leftHand: archer ? 'bow' : rng() < 0.65 ? pick(rng, OFF_HAND) : pick(rng, SIDEARMS),
     skin: pick(rng, FIRST_SKINS),
@@ -530,7 +739,7 @@ export function randomUnit(seed: number): UnitParams {
     armLength: round2(range(rng, 0.92, 1.1)),
     armThickness: round2(range(rng, 0.9, 1.15)),
     legLength: round2(range(rng, 0.92, 1.08)),
-    hairStyle: pick(rng, HAIR_STYLES),
+    hairStyle: pick(rng, FIRST_HAIR_STYLES),
     gait: 'walk',
     body: 'normal',
     opacity: 1,
@@ -540,6 +749,15 @@ export function randomUnit(seed: number): UnitParams {
     beard: 'none',
     teeth: 'none',
     ears: 'plain',
+    horns: 'none',
+    back: 'none',
+    wings: 'none',
+    shoulders: 'none',
+    chest: 'none',
+    waist: 'none',
+    arms: 'none',
+    legs: 'none',
+    tail: 'none',
   };
   // a third of the archers carry a crossbow instead, its other hand free to steady it
   if (archer && rng() < 0.35) {
@@ -556,7 +774,7 @@ export function randomUnit(seed: number): UnitParams {
   }
   // drawn after everything else so they didn't change any earlier field for a given seed
   const green = unit.skin === 'greenSkin';
-  if (rng() < 0.3) unit.beard = pick(rng, BEARDS.filter((b) => b !== 'none'));
+  if (rng() < 0.3) unit.beard = pick(rng, FIRST_BEARDS);
   if (rng() < (green ? 0.6 : 0.05)) unit.teeth = green ? 'tusks' : 'fangs';
   if (rng() < (green ? 0.5 : 0.1)) unit.ears = rng() < 0.6 ? 'pointed' : 'long';
   // the later skins, last of all; a night elf has long ears and pale, blue or green hair
@@ -573,6 +791,18 @@ export function randomUnit(seed: number): UnitParams {
   if (unit.rightHand === 'scythe') unit.leftHand = 'none';
   // the later faces, after that
   if (unit.face === 'none' && rng() < 0.12) unit.face = pick(rng, RANDOM_FACES);
+  // everything added with the second wardrobe, after that: now and then a newer piece
+  if (rng() < 0.1) unit.helmet = pick(rng, LATER_HELMETS);
+  if (rng() < 0.08) unit.armor = pick(rng, LATER_ARMORS);
+  if (rng() < 0.1) unit.hairStyle = pick(rng, LATER_HAIR_STYLES);
+  if (unit.beard !== 'none' && rng() < 0.2) unit.beard = pick(rng, LATER_BEARDS);
+  if (unit.face === 'none' && rng() < 0.05) unit.face = pick(rng, LATER_FACES);
+  if (rng() < 0.2) unit.back = pick(rng, BACK_ITEMS.filter((i) => i !== 'none'));
+  if (rng() < 0.12) unit.shoulders = pick(rng, SHOULDERS.filter((i) => i !== 'none'));
+  if (rng() < 0.12) unit.chest = pick(rng, CHESTS.filter((i) => i !== 'none'));
+  if (rng() < 0.15) unit.waist = pick(rng, WAISTS.filter((i) => i !== 'none'));
+  if (rng() < 0.06) unit.arms = pick(rng, ARM_WEAR.filter((i) => i !== 'none'));
+  if (rng() < 0.05) unit.legs = pick(rng, LEG_WEAR.filter((i) => i !== 'none'));
   return unit;
 }
 

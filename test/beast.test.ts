@@ -185,3 +185,30 @@ describe('randomBeast', () => {
     }
   });
 });
+
+describe('spiders', () => {
+  const spider = BEAST_PRESETS.spider;
+  const LEGS = ['FL', '2L', '3L', 'BL', 'FR', '2R', '3R', 'BR'] as const;
+
+  it('stand on eight legs', () => {
+    const count = (p: BeastParams) => {
+      const b = buildBeast(p, mats);
+      const n = LEGS.filter((l) => b.joints[`leg${l}`].children.some((c) => c instanceof Mesh)).length;
+      disposeBeast(b);
+      return n;
+    };
+    expect(count(spider)).toBe(8);
+    expect(count(BEAST_PRESETS.wolf)).toBe(4);
+  });
+
+  it('keep their feet out of the ground as they walk, alternating sets of legs', () => {
+    for (const t of [0, 0.25, 0.5, 0.75]) expect(bounds(spider, 'walk', t).min.y).toBeGreaterThan(-0.05);
+    const j = anim('walk').pose(0.25, spider, 0.3).joints;
+    expect(Math.sign(j.legFL![1])).toBe(-Math.sign(j.leg2L![1]));
+    expect(j.pelvis![1]).toBe(0);
+  });
+
+  it('die on their backs', () => {
+    expect(anim('death').pose(1, spider, 0.3).joints.pelvis![2]).toBeGreaterThan(170);
+  });
+});

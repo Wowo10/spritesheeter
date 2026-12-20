@@ -2,7 +2,9 @@ import { Box3, Mesh, type Object3D } from 'three';
 import { describe, expect, it } from 'vitest';
 import { MaterialLibrary } from '../src/render/materials';
 import { buildHumanoid, disposeHumanoid } from '../src/unit/humanoid';
-import { BEARDS, EAR_STYLES, FACES, HAIR_STYLES, HAND_ITEMS, handItems, HELMETS, PRESETS, TEETH, type Hand, type HandItem, type UnitParams } from '../src/unit/params';
+import { ARM_WEAR, BACK_ITEMS, BEARDS, BODIES, CHESTS, EAR_STYLES, FACES, FACES_OVER, HAIR_STYLES, HAND_ITEMS, handItems, HELMETS, LEG_WEAR, PRESETS, SHOULDERS, TEETH, UNIT_HORNS, UNIT_TAILS, UNIT_WINGS, WAISTS, type Hand, type HandItem, type UnitParams } from '../src/unit/params';
+import { humanoidAnimations } from '../src/anim/humanoid-anims';
+import { applyPose } from '../src/unit/humanoid';
 
 const mats = new MaterialLibrary();
 
@@ -99,9 +101,9 @@ describe('face', () => {
     for (const face of faces) expect(count({ helmet: 'none', beard: 'none', face }), face).toBeGreaterThan(count({ helmet: 'none', beard: 'none', face: 'none' }));
   });
 
-  it('an eyepatch and a third eye add to the head under every helmet', () => {
+  it('an eyepatch, a third eye and a glowing visor add to the head under every helmet', () => {
     for (const helmet of HELMETS) {
-      for (const face of ['eyepatch', 'thirdEye'] as const) {
+      for (const face of FACES_OVER) {
         expect(count({ helmet, face }), `${face} ${helmet}`).toBeGreaterThan(count({ helmet, face: 'none' }));
       }
     }
@@ -109,7 +111,7 @@ describe('face', () => {
 
   it('a full helm or mask hides the rest', () => {
     for (const helmet of ['full', 'plagueMask'] as const) {
-      for (const face of faces.filter((f) => f !== 'eyepatch' && f !== 'thirdEye')) {
+      for (const face of faces.filter((f) => !FACES_OVER.includes(f))) {
         expect(count({ helmet, face }), `${face} ${helmet}`).toBe(count({ helmet, face: 'none' }));
       }
     }
@@ -189,5 +191,84 @@ describe('hair styles', () => {
         expect(headMeshes({ ...PRESETS.worker, helmet, hairStyle })).toBe(headMeshes({ ...PRESETS.worker, helmet, hairStyle: 'bald' }));
       }
     }
+  });
+});
+
+describe('the second wardrobe', () => {
+  const meshes = (p: Partial<UnitParams>) => {
+    const u = buildHumanoid({ ...PRESETS.worker, ...p }, mats);
+    const n = meshesIn(u.root);
+    disposeHumanoid(u);
+    return n;
+  };
+  const slots = { horns: UNIT_HORNS, back: BACK_ITEMS, wings: UNIT_WINGS, shoulders: SHOULDERS, chest: CHESTS, waist: WAISTS, arms: ARM_WEAR, tail: UNIT_TAILS } as const;
+
+  for (const [slot, values] of Object.entries(slots)) {
+    it(`every ${slot} adds to the unit`, () => {
+      const bare = meshes({ helmet: 'none' });
+      for (const v of values.filter((v) => v !== 'none')) expect(meshes({ helmet: 'none', [slot]: v }), v).toBeGreaterThan(bare);
+    });
+  }
+
+  it('every legwear builds, and a peg leg has no foot', () => {
+    for (const legs of LEG_WEAR) expect(() => meshes({ legs })).not.toThrow();
+    expect(meshes({ legs: 'pegLeg' })).toBeLessThan(meshes({ legs: 'none' }) + 2);
+  });
+
+  it('a closed helm hides the horns', () => {
+    expect(meshes({ helmet: 'full', horns: 'demon' })).toBe(meshes({ helmet: 'full' }));
+  });
+
+  it('cat ears only stand on an open head', () => {
+    expect(meshes({ helmet: 'none', ears: 'cat' })).toBeGreaterThan(meshes({ helmet: 'none' }));
+    expect(meshes({ helmet: 'cap', ears: 'cat' })).toBe(meshes({ helmet: 'cap' }));
+  });
+
+  it('a bow brings one quiver, not two', () => {
+    expect(meshes({ rightHand: 'none', leftHand: 'bow', back: 'quiver' })).toBe(meshes({ rightHand: 'none', leftHand: 'bow' }));
+  });
+});
+
+describe('bodies', () => {
+  const anims = humanoidAnimations();
+  /** The lowest point of what's drawn, over every frame of an animation. */
+  const lowest = (body: UnitParams['body'], name: string) => {
+    const p = { ...PRESETS.swordsman, rightHand: 'none' as const, leftHand: 'none' as const, body };
+    const u = buildHumanoid(p, mats);
+    const a = anims.find((x) => x.name === name)!;
+    let min = Infinity;
+    for (const t of [0, 0.25, 0.5, 0.75, 1]) {
+      applyPose(u, a.pose(t, p, u.hipHeight));
+      u.root.updateMatrixWorld(true);
+      const box = new Box3();
+      const visit = (o: Object3D) => {
+        if (!o.visible || o.name === 'shadow') return;
+        if (o instanceof Mesh) box.expandByObject(o);
+        o.children.forEach(visit);
+      };
+      visit(u.root);
+      min = Math.min(min, box.min.y);
+    }
+    disposeHumanoid(u);
+    return min;
+  };
+
+  for (const body of BODIES.filter((b) => b !== 'normal' && b !== 'ghost')) {
+    it(`${body} stands no lower than an ordinary body, and its poses stay finite`, () => {
+      for (const a of anims) {
+        const min = lowest(body, a.name);
+        expect(Number.isFinite(min), a.name).toBe(true);
+        if (['idle', 'walk', 'attack'].includes(a.name)) expect(min, a.name).toBeGreaterThan(lowest('normal', a.name) - 0.02);
+      }
+    });
+  }
+
+  it('four arms move with the first pair', () => {
+    const p = { ...PRESETS.swordsman, body: 'fourArms' as const };
+    const u = buildHumanoid(p, mats);
+    expect(u.extraArms.length).toBe(6);
+    applyPose(u, humanoidAnimations().find((a) => a.name === 'attack')!.pose(0.5, p, u.hipHeight));
+    expect(u.extraArms[1].dst.rotation.x).toBeCloseTo(u.joints.elbowL.rotation.x);
+    disposeHumanoid(u);
   });
 });

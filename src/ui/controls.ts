@@ -1,10 +1,10 @@
 import type GUI from 'lil-gui';
 import type { Controller } from 'lil-gui';
-import { CLOTH_RAMPS, HIDE_RAMPS, MAGIC_RAMPS, METAL_RAMPS, RAMP_CHOICES, RAMP_LABELS, SKIN_CHOICES, type RampName } from '../render/palette';
+import { CLOTH_RAMPS, CREATURE_SKINS, HIDE_RAMPS, MAGIC_RAMPS, METAL_RAMPS, RAMP_CHOICES, RAMP_LABELS, SKIN_CHOICES, type RampName } from '../render/palette';
 import { BACKS, BARDINGS, EARS, HORNS, WINGS, type BeastParams } from '../unit/beast-params';
 import { LIGHT_RAMPS, ROOF_RAMPS, ROOFS, STYLES, styleBuilding, TRIM_RAMPS, WALL_RAMPS, type BuildingParams } from '../unit/building-params';
 import { MOUNT_BARDINGS } from '../unit/mounted';
-import { ARMORS, BEARDS, BODIES, CAPES, EAR_STYLES, FACES, GAITS, HAIR_STYLES, HAND_ITEMS, HELMETS, TEETH, twoHanded, type HandItem, type UnitParams } from '../unit/params';
+import { ARM_WEAR, ARMORS, BACK_ITEMS, BEARDS, BODIES, CAPES, CHESTS, EAR_STYLES, FACES, GAITS, HAIR_STYLES, HAND_ITEMS, HELMETS, LEG_WEAR, SHOULDERS, TEETH, twoHanded, UNIT_HORNS, UNIT_TAILS, UNIT_WINGS, WAISTS, type HandItem, type UnitParams } from '../unit/params';
 import { WEAPONS, WOOD_RAMPS, type VehicleParams } from '../unit/vehicle-params';
 
 // --- which folders are closed, remembered across visits (by title, which are all unique)
@@ -74,8 +74,9 @@ export function humanoidControllers(u: UnitParams, folder: GUI, onChange: () => 
     folder.add(u, 'armLength', 0.75, 1.3, 0.01).name('arm length'),
     folder.add(u, 'armThickness', 0.7, 1.5, 0.01).name('arm thickness'),
     folder.add(u, 'legLength', 0.75, 1.3, 0.01).name('leg length'),
-    folder.add(u, 'skin', rampOptions(SKIN_CHOICES)),
+    folder.add(u, 'skin', rampOptions([...SKIN_CHOICES, ...CREATURE_SKINS])),
     folder.add(u, 'ears', EAR_STYLES),
+    folder.add(u, 'horns', UNIT_HORNS),
     folder.add(u, 'teeth', TEETH),
     folder.add(u, 'face', FACES),
     folder.add(u, 'hairStyle', HAIR_STYLES).name('hair style'),
@@ -88,6 +89,14 @@ export function humanoidControllers(u: UnitParams, folder: GUI, onChange: () => 
     folder.add(u, 'rusty'),
     folder.add(u, 'cape', CAPES),
     folder.add(u, 'capeColor', rampOptions(CLOTH_RAMPS)).name('cape color'),
+    folder.add(u, 'shoulders', SHOULDERS),
+    folder.add(u, 'chest', CHESTS),
+    folder.add(u, 'waist', WAISTS),
+    folder.add(u, 'arms', ARM_WEAR),
+    folder.add(u, 'legs', LEG_WEAR),
+    folder.add(u, 'back', BACK_ITEMS),
+    folder.add(u, 'wings', UNIT_WINGS),
+    folder.add(u, 'tail', UNIT_TAILS),
   ];
   hands.push(hand('rightHand', 'right hand'), hand('leftHand', 'left hand'));
   const after = [
@@ -109,6 +118,7 @@ export function humanoidControllers(u: UnitParams, folder: GUI, onChange: () => 
 /** A beast's controls in `folder`; a mount always wears a seat, so its barding is a saddle or armour. */
 export function beastControllers(b: BeastParams, folder: GUI, onChange: () => void, mount = false): Controller[] {
   const controllers = [
+    folder.add(b, 'spider'),
     folder.add(b, 'size', 0.6, 1.5, 0.01),
     folder.add(b, 'bulk', 0.7, 1.6, 0.01),
     folder.add(b, 'bodyLength', 0.6, 1.5, 0.01).name('body length'),

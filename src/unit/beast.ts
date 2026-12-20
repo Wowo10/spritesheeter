@@ -3,7 +3,7 @@ import { BEAST_JOINTS, type BeastJoint, type BeastPose } from '../anim/types';
 import type { DecayRecipe } from '../render/decay';
 import type { MaterialLibrary } from '../render/materials';
 import { METAL_RAMPS, type RampName } from '../render/palette';
-import { beastDims, type BeastDims, type BeastParams } from './beast-params';
+import { beastDims, SPIDER_SHIN, SPIDER_THIGH, type BeastDims, type BeastParams } from './beast-params';
 import { disposeTree, PartBuilder } from './parts';
 
 const DEG = Math.PI / 180;
@@ -52,6 +52,7 @@ export function buildBeast(p: BeastParams, mats: MaterialLibrary): Beast {
   const body = new Group();
   root.add(body);
   const { pelvis, chest, neck, head, jaw } = joints;
+  if (p.spider) return buildSpider(b, p, d, mats, root, body, joints, link);
 
   // the body sits a little above the leg joints; its two halves bend at the middle
   const bodyY = D * 0.3;
@@ -132,6 +133,14 @@ export function buildBeast(p: BeastParams, mats: MaterialLibrary): Beast {
     if (d.tailSeg > 0.01) b.taper(seg, p.hide, radii[i + 1], radii[i], d.tailSeg + radii[i] * 0.5, [0, 0, -d.tailSeg / 2], [-90, 0, 0]);
   });
 
+  // a spider's middle legs: empty here, but poses may still set them
+  for (const [s] of SIDES) {
+    for (const n of ['2', '3'] as const) {
+      link(chest, joints[`leg${n}${s}`], [0, 0, 0]);
+      link(joints[`leg${n}${s}`], joints[`knee${n}${s}`], [0, 0, 0]);
+    }
+  }
+
   // wing joints always exist so poses can set them; they're just empty without wings
   for (const [s, side] of SIDES) {
     link(chest, joints[`wing${s}`], [side * W * 0.4, topY - 0.02, L * 0.32]);
@@ -160,6 +169,112 @@ export function buildBeast(p: BeastParams, mats: MaterialLibrary): Beast {
   // lies across the frame, so it needn't be as far inside it as a head standing upright
   const faceEnd = Math.max(h * 0.85, snoutZ + snout);
   const skull = { center: [0, 0, (faceEnd - h * 0.1) / 2] as [number, number, number], size: 0.7 * (faceEnd + h * 0.1) };
+  if (p.rusty) mats.rustMetal(root);
+  return { root, body, joints, hipHeight, fx, load, saddle, shadow, skull };
+}
+
+/** Each spider leg pair from front to back: joint names, fan angle (> 0 points forward) and place along the body. */
+const SPIDER_LEGS = [
+  ['F', 50, 0.22],
+  ['2', 18, 0.11],
+  ['3', -15, 0],
+  ['B', -48, -0.11],
+] as const;
+
+/** The same joints as a four-legged beast, so poses, packs, barding and riders all work. */
+function buildSpider(
+  b: PartBuilder,
+  p: BeastParams,
+  d: BeastDims,
+  mats: MaterialLibrary,
+  root: Group,
+  body: Group,
+  joints: Record<BeastJoint, Group>,
+  link: (parent: Object3D, child: Group, pos: [number, number, number]) => void,
+): Beast {
+  const { length: L, depth: D, width: W, head: h, legT, hipHeight } = d;
+  const { pelvis, chest, neck, head, jaw } = joints;
+  const bodyY = D * 0.3;
+  const topY = bodyY + D / 2;
+  link(body, pelvis, [0, hipHeight, -L / 2]);
+  link(pelvis, chest, [0, 0, L / 2]);
+
+  // abdomen behind, with a marking along its back; the head and thorax in front
+  const ball = (rx: number, ry: number, rz: number) => new IcosahedronGeometry(1, 1).scale(rx, ry, rz);
+  b.mesh(pelvis, ball(W * 0.75, D * 0.75, L * 0.52), p.hide, [0, D * 0.55, -L * 0.12]);
+  b.box(pelvis, p.accent, [W * 0.28, D * 0.1, L * 0.5], [0, D * 1.25, -L * 0.14]);
+  b.box(chest, p.hide, [W * 0.8, D, L * 0.55], [0, bodyY, L * 0.02]);
+  b.box(chest, p.belly, [W * 0.7, D * 0.3, L * 0.55], [0, bodyY - D * 0.4, L * 0.02]);
+
+  const neckT = Math.min(D, W) * 0.7;
+  link(chest, neck, [0, bodyY, L * 0.27]);
+  link(neck, head, [0, 0, d.neck]);
+  b.box(head, p.hide, [h, h * 0.8, h * 0.7], [0, 0, h * 0.25]);
+  const eye = p.glowEyes ? p.magic : 'bone';
+  for (const [, side] of SIDES) {
+    b.box(head, eye, [h * 0.2, h * 0.18, h * 0.08], [side * h * 0.15, h * 0.1, h * 0.62]);
+    b.box(head, eye, [h * 0.12, h * 0.1, h * 0.08], [side * h * 0.38, h * 0.22, h * 0.6]);
+    b.box(head, eye, [h * 0.1, h * 0.08, h * 0.08], [side * h * 0.2, h * 0.34, h * 0.56]);
+  }
+  link(head, jaw, [0, -h * 0.25, h * 0.5]);
+  for (const [, side] of SIDES) {
+    b.box(jaw, p.hide, [h * 0.22, h * 0.3, h * 0.22], [side * h * 0.18, 0, h * 0.1]);
+    b.cone(jaw, 'bone', h * 0.09, h * 0.38, [side * h * 0.18, -h * 0.3, h * 0.14], [180, 0, 0]);
+  }
+
+  const fxMount = new Group();
+  fxMount.position.set(0, -h * 0.2, h * 0.8);
+  head.add(fxMount);
+  const fx = new Group();
+  fx.name = 'fx';
+  fx.visible = false;
+  fxMount.add(fx);
+  b.mesh(fx, new IcosahedronGeometry(0.15, 0), p.magic);
+
+  const a = SPIDER_THIGH * DEG;
+  const s = SPIDER_SHIN * DEG;
+  const up = d.upperLeg;
+  const down = d.lowerLeg;
+  for (const [n, fan, z] of SPIDER_LEGS) {
+    for (const [sideName, side] of SIDES) {
+      // the mount fans the leg out, so poses swing and lift it about its own axes
+      const mount = new Group();
+      mount.position.set(side * W * 0.34, 0, L * z);
+      mount.rotation.y = -side * fan * DEG;
+      chest.add(mount);
+      const leg = joints[`leg${n}${sideName}`];
+      const knee = joints[`knee${n}${sideName}`];
+      link(mount, leg, [0, 0, 0]);
+      b.box(leg, p.hide, [up + legT * 0.5, legT, legT], [(side * up * Math.cos(a)) / 2, (up * Math.sin(a)) / 2, 0], [0, 0, side * SPIDER_THIGH]);
+      link(leg, knee, [side * up * Math.cos(a), up * Math.sin(a), 0]);
+      b.taper(knee, p.hide, legT * 0.55, legT * 0.25, down, [(side * down * Math.sin(s)) / 2, (-down * Math.cos(s)) / 2, 0], [0, 0, side * SPIDER_SHIN]);
+    }
+  }
+
+  // no tail or wings, but poses set their joints
+  link(pelvis, joints.tail, [0, bodyY, -L * 0.3]);
+  link(joints.tail, joints.tailMid, [0, 0, 0]);
+  link(joints.tailMid, joints.tailTip, [0, 0, 0]);
+  for (const [sideName] of SIDES) {
+    link(chest, joints[`wing${sideName}`], [0, topY, 0]);
+    link(joints[`wing${sideName}`], joints[`wingTip${sideName}`], [0, 0, 0]);
+  }
+
+  buildBarding(b, joints, p, d, topY, neckT);
+  const load = buildPacks(b, pelvis, d, topY);
+  const saddle = new Group();
+  saddle.name = 'saddle';
+  saddle.position.set(0, topY + D * 0.12, L * 0.45);
+  pelvis.add(saddle);
+
+  let shadow: Mesh | null = null;
+  if (p.shadow) {
+    shadow = b.mesh(root, new CylinderGeometry(W * 1.2, W * 1.2, 0.01, 12), 'dark', [0, 0.005, 0]);
+    shadow.name = 'shadow';
+    shadow.userData.length = 1;
+  }
+
+  const skull = { center: [0, 0, h * 0.3] as [number, number, number], size: h * 1.5 };
   if (p.rusty) mats.rustMetal(root);
   return { root, body, joints, hipHeight, fx, load, saddle, shadow, skull };
 }

@@ -23,9 +23,9 @@ The settings travel in the `s` query parameter.
 
 | field | what |
 |---|---|
-| `kind` | `humanoid`, `beast`, `mounted`, `vehicle`, `building` |
+| `kind` | `humanoid`, `beast`, `mounted`, `vehicle`, `building`, `obstacle` |
 | `preset` | the kind's preset name, or `random` |
-| `unit` / `beast` / `mounted` / `vehicle` / `building` | the kind's own parameters (`unit` for humanoids), with `seed` |
+| `unit` / `beast` / `mounted` / `vehicle` / `building` / `obstacle` | the kind's own parameters (`unit` for humanoids), with `seed` |
 | `frames` | frames per animation row |
 | `decayHold` | seconds per decay stage |
 | `sprite` | `frameSize`, `pixelsPerUnit`, `elevation`, `anchorY`, `supersample`, `coverage`, `thresholds`, `outline`, `downsample`, `pinholes` |

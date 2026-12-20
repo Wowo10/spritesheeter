@@ -13,6 +13,7 @@ import { kindDef, KINDS, type AnyParams, type Kind } from './subjects';
 import { BACKS, BARDINGS, BEAST_PRESETS, EARS, HORNS, WINGS, type BeastParams } from './unit/beast-params';
 import { DEFAULT_BUILDING, ROOFS, STYLES, type BuildingParams } from './unit/building-params';
 import { copyMounted, MOUNTED_PRESETS } from './unit/mounted';
+import { DEFAULT_OBSTACLE, OBSTACLE_PRESETS, OBSTACLE_TYPES, type ObstacleParams } from './unit/obstacle-params';
 import { ARM_WEAR, ARMORS, BACK_ITEMS, BEARDS, BODIES, CAPES, CHESTS, EAR_STYLES, FACES, GAITS, HAIR_STYLES, HAND_ITEMS, HELMETS, LEG_WEAR, PRESETS, SHOULDERS, TEETH, UNIT_HORNS, UNIT_TAILS, UNIT_WINGS, WAISTS, type UnitParams } from './unit/params';
 import { VEHICLE_PRESETS, WEAPONS, type VehicleParams } from './unit/vehicle-params';
 
@@ -42,6 +43,7 @@ export function defaultSettings() {
     vehicle: { ...VEHICLE_PRESETS.catapult } as VehicleParams,
     /** Buildings have no presets: the seed lays them out. */
     building: { ...DEFAULT_BUILDING } as BuildingParams,
+    obstacle: { ...DEFAULT_OBSTACLE } as ObstacleParams,
     frames: { ...DEFAULT_FRAME_COUNTS },
     /** Seconds each decay stage lies on the ground for. */
     decayHold: 8,
@@ -116,7 +118,7 @@ const prefixed = (prefix: string, choices: Record<string, readonly unknown[]>) =
 
 export const SHARE_CHOICES: Record<string, readonly unknown[]> = {
   kind: KINDS,
-  preset: [...Object.keys(PRESETS), ...Object.keys(BEAST_PRESETS), ...Object.keys(MOUNTED_PRESETS), ...Object.keys(VEHICLE_PRESETS), 'random'],
+  preset: [...Object.keys(PRESETS), ...Object.keys(BEAST_PRESETS), ...Object.keys(MOUNTED_PRESETS), ...Object.keys(VEHICLE_PRESETS), ...Object.keys(OBSTACLE_PRESETS), 'random'],
   previewAnim: ANIMATION_NAMES,
   team: TEAM_COLOR_NAMES,
   ...prefixed('unit.', UNIT_CHOICES),
@@ -128,6 +130,8 @@ export const SHARE_CHOICES: Record<string, readonly unknown[]> = {
   'building.roof': ROOFS,
   'building.style': STYLES,
   ...Object.fromEntries(['walls', 'trim', 'roofColor', 'light'].map((k) => [`building.${k}`, RAMP_NAMES])),
+  'obstacle.type': OBSTACLE_TYPES,
+  ...Object.fromEntries(['stone', 'wood', 'foliage', 'metal', 'glow'].map((k) => [`obstacle.${k}`, RAMP_NAMES])),
   'sprite.frameSize': FRAME_SIZES,
   'sprite.outline': OUTLINES,
   'sprite.downsample': DOWNSAMPLES,

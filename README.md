@@ -34,7 +34,7 @@ Drag the divider to resize the panels. Double-click it to reset.
 
 ### Unit
 
-Pick a **type**: `humanoid`, `beast` (four-legged animals, see [Beasts](#beasts)), `mounted` (a humanoid riding a beast, see [Mounted units](#mounted-units)), `vehicle` (siege engines, see [Vehicles](#vehicles)) or `building` (houses, towers and halls, see [Buildings](#buildings)).
+Pick a **type**: `humanoid`, `beast` (four-legged animals, see [Beasts](#beasts)), `mounted` (a humanoid riding a beast, see [Mounted units](#mounted-units)), `vehicle` (siege engines, see [Vehicles](#vehicles)) `building` (houses, towers and halls, see [Buildings](#buildings)) or `obstacle` (trees, campfires, crates, monuments and other map props, see [Obstacles](#obstacles)).
 
 Pick a **preset** (swordsman, axeman, spearman, archer, crossbowman, knight, champion, crusher, skirmisher, bomber, buccaneer, musketeer, paladin, necromancer, executioner, assassin, king, plagueDoctor, cook, fisherman, standardBearer, berserker, duelist, shieldbearer, worker, militia, mage, warlock, priest, shaman, guard, brute, pirate, monk, ghost, zombie, skeleton, golem, slime, mummy, insectoid, hunchback, dwarf, halfling, ogre, demon, angel, samurai, druid, jester, cowboy) or **🎲 randomize**. Typing a **seed** gives a repeatable random unit. You can then tweak:
 
@@ -193,6 +193,42 @@ Buildings fill only some of the rows:
 
 The other rows aren't in a building's sheet. Switching to `building` raises the **frameSize** to 128 px. The 🎮 playground is only for units that move and fight, so it doesn't open for buildings.
 
+### Obstacles
+
+With **type** set to `obstacle`, the unit is a map prop that stands in the way. Each **preset** is one kind of object, which the **object** dropdown can also switch:
+
+| Object | |
+|---|---|
+| `campfire` | logs leaning together over a fire, in a ring of stones; embers rise off it |
+| `brazier` | a fire in an iron bowl on three legs |
+| `tree` | a big broad tree, about 4 units tall |
+| `pine` | a tall conifer of stacked tiers |
+| `deadTree` | bare, crooked forking branches |
+| `bush` | a clump of leaves, sometimes with berries |
+| `crate` | one to three wooden crates, stacked |
+| `barrels` | two or three barrels, one sometimes on its side |
+| `haystack` | a domed stack of hay with a pitchfork in it |
+| `boulder` | a big rock and a few smaller ones |
+| `monument` | a statue raising a sword on a stepped plinth with a plaque |
+| `obelisk` | a tall pointed pillar on a base |
+| `altar` | a stone table with candles, a cloth, and a flame floating over it |
+| `tombstone` | a rounded slab or a cross over a grave mound |
+| `well` | a stone well under a little roof, with a crank and bucket |
+| `fence` | a short run of wooden fence |
+| `standingStones` | a ring of rough menhirs round a flat stone |
+
+The **seed** varies the details (how many crates, barrels, rocks, posts or menhirs, the shape of the leaves). **Glowing runes**, **moss** and **team trim** (a banner, cloth, stencil or band in the team colour) can be added to any of them; the **fire / rune color** colours the flames and runes. Obstacles fill only some of the rows:
+
+| Row | Obstacle |
+|-----|----------|
+| `idle` | the fire flickers, the runes glow (a few blinking), the leaves sway in a breeze |
+| `work` | roused: the fire roars up, every rune blazes, the wind gusts |
+| `hit` | a jolt, the fire knocked low and the runes dimmed for a moment |
+| `death` | wrecked: the fire dies, the runes go dark, and its loose parts fall and scatter. Trees are felled, leaving a stump; crates are smashed; statues and obelisks break apart |
+| `decay` | left to the weather: wood greys and rots, leaves, hay and cloth wither away; stone and metal stay |
+
+Switching to `obstacle` raises the **frameSize** to 96 px; a felled tree needs 128 px for its `death` row. The 🎮 playground doesn't open for obstacles.
+
 ### Custom model
 
 Load a **.glb / .gltf / .fbx / .obj** with **📂 load**, or drag it onto the page. For a `.gltf`, pick or drop its `.bin` and textures along with it.
@@ -304,7 +340,7 @@ A custom model isn't included in the link, because its file can't travel in a UR
 
 ## Exporting
 
-The **Export** folder has a checkbox for each animation. Only the checked ones go into the exported sheet, packed top to bottom without gaps. By default that's `idle`, `walk`, `attack`, `death` and `build`. Check `cast` and `channel` for spellcasters, `work` and `carry` for workers, `work` and `hit` for buildings, and `decay` for corpses that rot away. The previews always show every animation. The checkboxes are saved in share links too.
+The **Export** folder has a checkbox for each animation. Only the checked ones go into the exported sheet, packed top to bottom without gaps. By default that's `idle`, `walk`, `attack`, `death` and `build`. Check `cast` and `channel` for spellcasters, `work` and `carry` for workers, `work` and `hit` for buildings and obstacles, and `decay` for corpses that rot away. The previews always show every animation. The checkboxes are saved in share links too.
 
 - **💾 export PNG + JSON:** writes `<name>-<team>.png` in the selected **team color**, plus `<name>.json`. The PNG is indexed: its palette is the JSON's `palette`, so a game can recolour a team by swapping 4 palette entries.
 - **team mask:** also writes `<name>-team-mask.png`: the team-coloured pixels alone, grey per shade, for recolouring in a shader. It's saved in share links.
@@ -327,7 +363,7 @@ src/
   share.ts             share links: settings to and from base64 JSON, merging and diffing
   history.ts           undo / redo
   rng.ts               seeded random numbers
-  unit/                procedural humanoid, beast, mounted unit, vehicle and building: parameters, presets, body parts
+  unit/                procedural humanoid, beast, mounted unit, vehicle, building and obstacle: parameters, presets, body parts
   anim/                humanoid, beast, mounted and vehicle poses, animation definitions
   custom/              loading and posing imported models
   effects/             projectiles and hit effects for the effects sheet

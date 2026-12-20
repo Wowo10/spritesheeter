@@ -4,6 +4,7 @@ import { CLOTH_RAMPS, CREATURE_SKINS, HIDE_RAMPS, MAGIC_RAMPS, METAL_RAMPS, RAMP
 import { BACKS, BARDINGS, EARS, HORNS, WINGS, type BeastParams } from '../unit/beast-params';
 import { LIGHT_RAMPS, ROOF_RAMPS, ROOFS, STYLES, styleBuilding, TRIM_RAMPS, WALL_RAMPS, type BuildingParams } from '../unit/building-params';
 import { MOUNT_BARDINGS } from '../unit/mounted';
+import { FOLIAGE_RAMPS, OBSTACLE_TYPES, STONE_RAMPS, TIMBER_RAMPS, type ObstacleParams } from '../unit/obstacle-params';
 import { ARM_WEAR, ARMORS, BACK_ITEMS, BEARDS, BODIES, CAPES, CHESTS, EAR_STYLES, FACES, GAITS, HAIR_STYLES, HAND_ITEMS, HELMETS, LEG_WEAR, SHOULDERS, TEETH, twoHanded, UNIT_HORNS, UNIT_TAILS, UNIT_WINGS, WAISTS, type HandItem, type UnitParams } from '../unit/params';
 import { WEAPONS, WOOD_RAMPS, type VehicleParams } from '../unit/vehicle-params';
 
@@ -208,6 +209,23 @@ export function buildingControllers(p: BuildingParams, folder: GUI, onChange: ()
     folder.add(p, 'lava').name('lava cracks'),
     folder.add(p, 'chunks').name('floating rocks'),
     folder.add(p, 'teamRoof').name('team color on roof'),
+  ];
+  controllers.forEach((c) => c.onFinishChange(onChange));
+  return controllers;
+}
+
+export function obstacleControllers(p: ObstacleParams, folder: GUI, onChange: () => void): Controller[] {
+  const controllers = [
+    folder.add(p, 'type', OBSTACLE_TYPES).name('object'),
+    folder.add(p, 'size', 0.6, 1.4, 0.01),
+    folder.add(p, 'stone', rampOptions(STONE_RAMPS)),
+    folder.add(p, 'wood', rampOptions(TIMBER_RAMPS)),
+    folder.add(p, 'foliage', rampOptions(FOLIAGE_RAMPS)).name('leaves / hay / moss'),
+    folder.add(p, 'metal', rampOptions(METAL_RAMPS)),
+    folder.add(p, 'glow', rampOptions(MAGIC_RAMPS)).name('fire / rune color'),
+    folder.add(p, 'runes').name('glowing runes'),
+    folder.add(p, 'moss'),
+    folder.add(p, 'team').name('team trim'),
   ];
   controllers.forEach((c) => c.onFinishChange(onChange));
   return controllers;

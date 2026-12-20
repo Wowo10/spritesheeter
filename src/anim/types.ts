@@ -175,3 +175,20 @@ export interface BuildingPose {
   /** 0-1: once fallen, the rubble settles, the stumps and heaps sinking lower. */
   ruin?: number;
 }
+
+/**
+ * An obstacle's pose: it stays put. What changes is its fire, its glowing runes, how far the
+ * wind bends it, a jolt when struck, and how far it has been wrecked.
+ */
+export interface ObstaclePose {
+  /** Fire: size (0 out, 1 burning as usual) and a flicker phase in cycles. */
+  fire: { scale: number; flicker: number };
+  /** 0-1: share of the runes lit; which ones near the threshold are lit changes with `flicker`. */
+  glow: number;
+  /** Bend in the wind, in degrees: trees and bushes sway, banners stir. */
+  sway: number;
+  /** Sideways jolt, in world units. */
+  shake?: [x: number, z: number];
+  /** 0-1: felled, smashed or toppled, lying on the ground. */
+  wreck?: number;
+}

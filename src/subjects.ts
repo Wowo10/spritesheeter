@@ -3,6 +3,7 @@ import { beastAnimations } from './anim/beast-anims';
 import { buildingAnimations } from './anim/building-anims';
 import { humanoidAnimations, type AnimationName, type FrameCounts } from './anim/humanoid-anims';
 import { mountedAnimations } from './anim/mounted-anims';
+import { obstacleAnimations } from './anim/obstacle-anims';
 import { vehicleAnimations } from './anim/vehicle-anims';
 import { customDecay, type CustomModel } from './custom/model';
 import type { PlaygroundOptions, Projectile } from './playground/playground';
@@ -15,6 +16,8 @@ import { BEAST_PRESETS, randomBeast, type BeastParams } from './unit/beast-param
 import { applyBuildingPose, buildBuilding, buildingDecay, disposeBuilding } from './unit/building';
 import { randomBuilding, type BuildingParams } from './unit/building-params';
 import { applyPose, buildHumanoid, disposeHumanoid, humanoidDecay } from './unit/humanoid';
+import { applyObstaclePose, buildObstacle, disposeObstacle, obstacleDecay } from './unit/obstacle';
+import { OBSTACLE_PRESETS, randomObstacle, type ObstacleParams } from './unit/obstacle-params';
 import { applyMountedPose, buildMounted, copyMounted, disposeMounted, MOUNTED_PRESETS, randomMounted, type MountedParams } from './unit/mounted';
 import { handItems, itemKind, PRESETS, randomUnit, type HandItem, type ThrowItem, type UnitParams } from './unit/params';
 import { applyVehiclePose, buildVehicle, disposeVehicle, vehicleDecay } from './unit/vehicle';
@@ -46,13 +49,13 @@ export interface Subject {
   readonly portraitHide: Object3D[];
   /** Degrees added to the portrait's turn: a beast's long face shows best near profile, not nose-on. */
   readonly portraitTurn: number;
-  /** How it moves and fights in the playground; null if it doesn't (buildings). */
+  /** How it moves and fights in the playground; null if it doesn't (buildings, obstacles). */
   playground(): PlaygroundUnit | null;
   /** Takes it out of the scene, and frees what it alone uses. */
   dispose(): void;
 }
 
-export const KINDS = ['humanoid', 'beast', 'mounted', 'vehicle', 'building'] as const;
+export const KINDS = ['humanoid', 'beast', 'mounted', 'vehicle', 'building', 'obstacle'] as const;
 export type Kind = (typeof KINDS)[number];
 
 export interface ParamsOf {
@@ -61,6 +64,7 @@ export interface ParamsOf {
   mounted: MountedParams;
   vehicle: VehicleParams;
   building: BuildingParams;
+  obstacle: ObstacleParams;
 }
 export type AnyParams = ParamsOf[Kind];
 
@@ -268,7 +272,38 @@ const building: KindDef<BuildingParams> = {
   },
 };
 
-export const KIND_DEFS: { [K in Kind]: KindDef<ParamsOf[K]> } = { humanoid, beast, mounted, vehicle, building };
+const obstacle: KindDef<ObstacleParams> = {
+  presets: OBSTACLE_PRESETS,
+  preset: (name, seed) => ({ ...OBSTACLE_PRESETS[name as keyof typeof OBSTACLE_PRESETS], seed }),
+  random: randomObstacle,
+  magic: (p) => p.glow,
+  opacity: () => 1,
+  // a big tree stands about as tall as a two-storey house
+  minFrameSize: 96,
+  build(p, mats) {
+    const o = buildObstacle(p, mats);
+    return {
+      root: o.root,
+      rows(frames) {
+        const defs = obstacleAnimations(frames);
+        const rows = defs.map((d) => ({ ...d, apply: (t: number) => applyObstaclePose(o, d.pose(t, p, 0)) }));
+        const death = defs.find((d) => d.name === 'death')!;
+        const rot = (t: number) => {
+          applyObstaclePose(o, death.pose(1, p, 0));
+          applyDecay(o.root, t, mats, obstacleDecay(p));
+        };
+        return { rows, rot };
+      },
+      portraitHead: null,
+      portraitHide: [],
+      portraitTurn: 0,
+      playground: () => null,
+      dispose: () => disposeObstacle(o),
+    };
+  },
+};
+
+export const KIND_DEFS: { [K in Kind]: KindDef<ParamsOf[K]> } = { humanoid, beast, mounted, vehicle, building, obstacle };
 
 /** The generator for `kind`, taking whichever settings it's given; they must be that kind's. */
 export function kindDef(kind: Kind): KindDef<AnyParams> {

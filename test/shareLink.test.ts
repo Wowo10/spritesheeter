@@ -38,7 +38,7 @@ describe('defaults', () => {
   });
 
   it('records every shared setting in the order undo and links always had', () => {
-    expect(SHARED_KEYS).toEqual(['kind', 'preset', 'unit', 'beast', 'mounted', 'vehicle', 'building', 'frames', 'decayHold', 'sprite', 'lighting', 'portrait', 'previewAnim', 'exportAnims', 'teamMask', 'team']);
+    expect(SHARED_KEYS).toEqual(['kind', 'preset', 'unit', 'beast', 'mounted', 'vehicle', 'building', 'obstacle', 'frames', 'decayHold', 'sprite', 'lighting', 'portrait', 'previewAnim', 'exportAnims', 'teamMask', 'team']);
   });
 
   it('the startup settings can be copied as they are', () => {
@@ -263,6 +263,7 @@ describe('writing links', () => {
     ['mounted', 'knight', 5],
     ['vehicle', 'catapult', 9],
     ['building', 'swordsman', 77],
+    ['obstacle', 'altar', 13],
   ] as [Kind, string, number][])('round-trips every setting of a %s (%s, seed %i)', (kind, preset, seed) => {
     const s = changed(kind, preset, seed);
     // the other kinds' units don't travel: they open as they start

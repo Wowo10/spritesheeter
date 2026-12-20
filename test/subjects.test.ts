@@ -51,6 +51,7 @@ describe('subjects', () => {
     expect(names('mounted')).toEqual(unit);
     expect(names('vehicle')).toEqual(['idle', 'walk', 'attack', 'death', 'channel', 'hit', 'run', 'taunt']);
     expect(names('building')).toEqual(['idle', 'build', 'work', 'hit', 'death']);
+    expect(names('obstacle')).toEqual(['idle', 'work', 'hit', 'death']);
   });
 
   it('solid units rot; ghosts and see-through units fade away instead', () => {
@@ -63,6 +64,7 @@ describe('subjects', () => {
     expect(rots('beast', { ...BEAST_PRESETS.ghostWolf })).toBe(false);
     expect(rots('vehicle', KIND_DEFS.vehicle.random(1))).toBe(true);
     expect(rots('building', KIND_DEFS.building.random(1))).toBe(true);
+    expect(rots('obstacle', KIND_DEFS.obstacle.random(1))).toBe(true);
   });
 
   it("frames a rider's portrait on its head, without the mount; vehicles and buildings whole", () => {
@@ -71,11 +73,11 @@ describe('subjects', () => {
       expect(s.portraitHide).toHaveLength(1);
       expect(s.root.getObjectById(s.portraitHide[0].id)).toBeDefined();
     });
-    for (const kind of ['vehicle', 'building'] as const) built(kind, undefined, (s) => expect(s.portraitHead).toBeNull());
+    for (const kind of ['vehicle', 'building', 'obstacle'] as const) built(kind, undefined, (s) => expect(s.portraitHead).toBeNull());
   });
 
-  it('every kind but buildings goes into the playground', () => {
-    for (const kind of KINDS) built(kind, undefined, (s) => expect(s.playground() === null).toBe(kind === 'building'));
+  it('every kind but buildings and obstacles goes into the playground', () => {
+    for (const kind of KINDS) built(kind, undefined, (s) => expect(s.playground() === null).toBe(kind === 'building' || kind === 'obstacle'));
   });
 
   it('big units ask for big frames', () => {

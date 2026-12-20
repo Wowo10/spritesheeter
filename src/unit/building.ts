@@ -1,4 +1,4 @@
-import { ConeGeometry, CylinderGeometry, ExtrudeGeometry, Group, IcosahedronGeometry, Mesh, Object3D, OctahedronGeometry, Shape, SphereGeometry, TorusGeometry } from 'three';
+import { ConeGeometry, CylinderGeometry, ExtrudeGeometry, Group, IcosahedronGeometry, LatheGeometry, Mesh, Object3D, OctahedronGeometry, Shape, SphereGeometry, TorusGeometry, Vector2 } from 'three';
 import type { BuildingPose } from '../anim/types';
 import type { DecayRecipe } from '../render/decay';
 import type { MaterialLibrary } from '../render/materials';
@@ -109,10 +109,17 @@ export function buildBuilding(p: BuildingParams, mats: MaterialLibrary): Buildin
     content.add(roof);
     const bannerHere = p.banner && i === layout.bannerOn;
     const surface = buildRoof(b, roof, block, p, i, bannerHere, floaters);
+    if (p.snow) buildSnow(b, roof, block, p);
+    if (p.dragons) buildDragons(b, roof, block, p);
     if (block.chimney) smoke.push(buildChimney(b, roof, block.chimney, surface, p));
     if (p.spikes) buildCornerSpikes(b, walls, block, p);
     // trimmings on the walls, shown and knocked off like the windows
-    const trimmings: BlockRig['openings'] = [...(p.bones ? buildSkulls(b, walls, layout, i, p) : []), ...(p.vines ? buildVines(b, walls, layout, i, p) : [])];
+    const trimmings: BlockRig['openings'] = [
+      ...(p.bones ? buildSkulls(b, walls, layout, i, p) : []),
+      ...(p.vines ? buildVines(b, walls, layout, i, p) : []),
+      ...(p.awnings ? buildAwnings(b, walls, layout, i, p) : []),
+      ...(p.lava ? buildWallCracks(b, walls, layout, i, p) : []),
+    ];
     if (p.banner && i === layout.bannerOn) flag = buildBanner(b, roof, block, p);
 
     const openings: BlockRig['openings'] = [...trimmings];
@@ -139,6 +146,13 @@ export function buildBuilding(p: BuildingParams, mats: MaterialLibrary): Buildin
       g.add(hinge);
       const leaf: RampName = p.walls === 'hair' || p.trim === 'hair' ? 'wood' : 'hair';
       b.box(hinge, leaf, [dw, dh, 0.05 * S], [dw / 2, dh / 2, 0]);
+      if (p.style === 'dwarf') {
+        // iron bands and a ring, under a stone lintel
+        for (const f of [0.22, 0.75]) b.box(hinge, 'blackSteel', [dw, 0.08 * S, 0.03 * S], [dw / 2, f * dh, 0.035 * S]);
+        b.mesh(hinge, new TorusGeometry(0.07 * S, 0.018 * S, 4, 8), 'gold', [dw * 0.75, dh * 0.48, 0.05 * S]);
+        b.box(g, p.walls, [dw + 0.36 * S, 0.14 * S, 0.14 * S], [0, dh + 0.07 * S, 0.03 * S]);
+        for (const s of [-1, 1]) b.box(g, p.walls, [0.14 * S, dh, 0.12 * S], [s * (dw / 2 + 0.11 * S), dh / 2, 0.02 * S]);
+      }
       door = { hinge, inside };
       openings.push({ obj: g, top: dh });
       const [, doorH] = layout.doorSize;
@@ -146,8 +160,8 @@ export function buildBuilding(p: BuildingParams, mats: MaterialLibrary): Buildin
       if (p.bones) openings.push({ obj: buildTusks(b, onWall(walls, block, layout.door, 'tusks'), layout, p), top: doorH + 0.35 * S });
     }
 
-    // the undead, elves and crystal rise between pillars of light; town and orcs build in scaffolding
-    const magic = p.style === 'undead' || p.style === 'elf' || p.style === 'crystal';
+    // the undead, elves, crystal and demons rise between pillars of light; town and orcs build in scaffolding
+    const magic = p.style === 'undead' || p.style === 'elf' || p.style === 'crystal' || p.style === 'demon';
     const ground: RampName = p.style === 'elf' ? 'green' : magic ? 'dark' : 'hair';
     const foundation = b.box(base, ground, [w + 0.3 * S, 0.05 * S, d + 0.3 * S], [0, 0.025 * S, 0]);
     foundation.name = 'foundation';
@@ -165,9 +179,14 @@ export function buildBuilding(p: BuildingParams, mats: MaterialLibrary): Buildin
   });
 
   const graves = layout.graves.length ? buildGraves(b, body, layout, p) : null;
-  const yard = [graves, layout.palisade.length ? buildPalisade(b, body, layout, p) : null, layout.pylons.length ? buildPylons(b, body, layout, p, floaters) : null].filter(
-    (g): g is Group => g !== null,
-  );
+  const yard = [
+    graves,
+    layout.palisade.length ? buildPalisade(b, body, layout, p) : null,
+    layout.pylons.length ? buildPylons(b, body, layout, p, floaters) : null,
+    layout.rocks.length ? buildRocks(b, body, layout, p) : null,
+    p.lava ? buildLava(b, body, p) : null,
+    p.chunks ? buildChunks(b, body, p, floaters) : null,
+  ].filter((g): g is Group => g !== null);
   return { root, body, blocks, lights, door: door!, smoke, flag, graves, yard, floaters, layout, size: S };
 }
 
@@ -216,6 +235,30 @@ function buildRoof(
     // the flats of the hexagon are a little in from its corners
     const flat = Math.SQRT1_2 * Math.cos(Math.PI / 6);
     return (x, z) => rise * Math.max(0, 1 - Math.max(Math.abs(x) / (ow * flat), Math.abs(z) / (od * flat)));
+  }
+
+  if (block.roof === 'slab') {
+    // three courses of stone, each drawn in a little, a team band round the lowest
+    const h = rise / 3;
+    for (let k = 0; k < 3; k++) {
+      const grow = (0.14 - 0.18 * k) * S;
+      b.box(roof, k === 1 ? p.trim : p.roofColor, [w + grow, h, d + grow], [0, h * (k + 0.5), 0]);
+    }
+    if (p.teamRoof) b.box(roof, 'team', [w + 0.17 * S, 0.09 * S, d + 0.17 * S], [0, h * 0.5, 0]);
+    return () => rise;
+  }
+
+  if (block.roof === 'onion') {
+    // a drum, then the bulb drawn up to a point, as wide as the narrow side allows
+    const r = 0.5 * Math.min(w, d);
+    const drum = 0.14 * rise;
+    b.box(roof, p.walls, [w + 0.08 * S, 0.1 * S, d + 0.08 * S], [0, 0.05 * S, 0]);
+    b.cylinder(roof, p.walls, 0.72 * r, drum, [0, drum / 2 + 0.05 * S, 0], [0, 0, 0], 10);
+    const profile = ([[0.72, 0], [1, 0.22], [0.95, 0.42], [0.6, 0.62], [0.22, 0.78], [0, 1]] as const).map(([x, y]) => new Vector2(x * r, y * (rise - drum)));
+    b.mesh(roof, new LatheGeometry(profile, 10), p.roofColor, [0, drum, 0]);
+    if (p.teamRoof) b.cylinder(roof, 'team', 1.03 * r, 0.1 * S, [0, drum + 0.24 * (rise - drum), 0], [0, 0, 0], 10);
+    if (!peak(rise - 0.05 * S) && !bannerHere) b.cylinder(roof, 'gold', 0.025 * S, 0.22 * S, [0, rise + 0.08 * S, 0], [0, 0, 0], 6);
+    return (x, z) => (Math.hypot(x, z) < r ? rise * 0.6 : 0.1 * S);
   }
 
   if (block.roof === 'leaf') {
@@ -305,7 +348,7 @@ function buildRoof(
     };
   }
 
-  if (block.roof === 'gable') {
+  if (block.roof === 'gable' || block.roof === 'steep') {
     // built with the ridge along Z, then turned to run along the long side
     const alongX = w >= d;
     const [span, len] = alongX ? [d, w] : [w, d];
@@ -344,7 +387,7 @@ function buildRoof(
 
   // flat: a low slab behind a parapet, crenellated
   const t = 0.1 * S;
-  b.box(roof, 'dark', [w - t, 0.06 * S, d - t], [0, 0.03 * S, 0]);
+  b.box(roof, p.style === 'desert' ? p.walls : 'dark', [w - t, 0.06 * S, d - t], [0, 0.03 * S, 0]);
   for (const s of [-1, 1]) {
     b.box(roof, p.walls, [w, rise, t], [0, rise / 2, (s * (d - t)) / 2]);
     b.box(roof, p.walls, [t, rise, d - 2 * t], [(s * (w - t)) / 2, rise / 2, 0]);
@@ -540,6 +583,153 @@ function buildVines(b: PartBuilder, walls: Group, layout: Layout, i: number, p: 
   return out;
 }
 
+/** Snow on the upper part of gable slopes, the tips of pyramids and flat tops. */
+function buildSnow(b: PartBuilder, roof: Group, block: Block, p: BuildingParams): void {
+  const S = p.size;
+  const { w, d, rise } = block;
+  if (block.roof === 'gable' || block.roof === 'steep') {
+    const alongX = w >= d;
+    const [span, len] = alongX ? [d, w] : [w, d];
+    const frame = new Group();
+    frame.rotation.y = alongX ? 90 * DEG : 0;
+    roof.add(frame);
+    const half = span / 2 + 0.12 * S;
+    const slope = Math.atan2(rise, half) / DEG;
+    // from the ridge a little over half way down
+    const f = 0.42;
+    for (const side of [-1, 1]) {
+      b.box(frame, 'silver', [Math.hypot(half, rise) * f, 0.1 * S, len + 0.26 * S], [(side * half * f) / 2, rise * (1 - f / 2) + 0.02 * S, 0], [0, 0, -side * slope]);
+    }
+  } else if (block.roof === 'hip' || block.roof === 'spire') {
+    const o = block.roof === 'hip' ? 0.24 * S : 0.12 * S;
+    const f = 0.4;
+    const geo = new ConeGeometry(Math.SQRT1_2 * f, f, 4, 1).rotateY(Math.PI / 4).translate(0, 1 - f / 2, 0);
+    b.mesh(roof, geo, 'silver').scale.set((w + o) * 1.08, rise, (d + o) * 1.08);
+  } else if (block.roof === 'flat') {
+    b.box(roof, 'silver', [w - 0.2 * S, 0.08 * S, d - 0.2 * S], [0, 0.09 * S, 0]);
+  }
+}
+
+/** A dragon's neck and head rearing out from each end of a gable ridge. */
+function buildDragons(b: PartBuilder, roof: Group, block: Block, p: BuildingParams): void {
+  if (block.roof !== 'gable' && block.roof !== 'steep') return;
+  const S = p.size;
+  const { w, d, rise } = block;
+  const alongX = w >= d;
+  const len = alongX ? w : d;
+  for (const end of [-1, 1]) {
+    const g = new Group();
+    g.name = 'dragon';
+    g.position.y = rise;
+    g.rotation.y = (alongX ? 90 * DEG : 0) + (end < 0 ? Math.PI : 0);
+    roof.add(g);
+    const z = len / 2 + 0.12 * S;
+    b.box(g, p.trim, [0.09 * S, 0.45 * S, 0.11 * S], [0, 0.15 * S, z + 0.08 * S], [35, 0, 0]);
+    b.box(g, p.trim, [0.12 * S, 0.13 * S, 0.26 * S], [0, 0.38 * S, z + 0.27 * S]);
+    b.box(g, p.trim, [0.08 * S, 0.04 * S, 0.18 * S], [0, 0.28 * S, z + 0.29 * S], [20, 0, 0]);
+    spike(b, g, 'bone', 0.03 * S, 0.18 * S, [0, 0.43 * S, z + 0.2 * S], [-40, 0, 0]);
+  }
+}
+
+/** Sloping striped cloth over the door and some ground-floor windows. */
+function buildAwnings(b: PartBuilder, walls: Group, layout: Layout, i: number, p: BuildingParams): BlockRig['openings'] {
+  const S = p.size;
+  const block = layout.blocks[i];
+  const [ww, wh] = layout.window;
+  const [dw, dh] = layout.doorSize;
+  const spots: [Opening, number, number][] = block.windows
+    .filter((win, k) => win.y < layout.floorH && hash01(p.seed, i, k, 95) < 0.7)
+    .map((win) => [win, ww + 0.2 * S, win.y + wh + 0.08 * S]);
+  if (i === 0 && !p.portico) spots.push([layout.door, dw + 0.35 * S, dh + 0.14 * S]);
+  return spots.map(([o, width, top]) => {
+    const g = onWall(walls, block, { side: o.side, along: o.along, y: top }, 'awning');
+    const cloth = new Group();
+    cloth.rotation.x = 28 * DEG;
+    g.add(cloth);
+    const stripes = 4;
+    for (let k = 0; k < stripes; k++) {
+      b.box(cloth, k % 2 ? 'bone' : p.roofColor, [width / stripes, 0.04 * S, 0.34 * S], [(k - (stripes - 1) / 2) * (width / stripes), 0, 0.17 * S]);
+    }
+    return { obj: g, top };
+  });
+}
+
+/** Glowing zigzags climbing from the foot of the walls. */
+function buildWallCracks(b: PartBuilder, walls: Group, layout: Layout, i: number, p: BuildingParams): BlockRig['openings'] {
+  const S = p.size;
+  const block = layout.blocks[i];
+  const out: BlockRig['openings'] = [];
+  for (const side of SIDES) {
+    const len = NORMALS[side][0] !== 0 ? block.d : block.w;
+    for (const [k, along] of [-0.3 * len, 0.3 * len].entries()) {
+      const s = SIDES.indexOf(side);
+      if (hash01(p.seed, i, s, k, 96) >= 0.55) continue;
+      const h = (0.3 + 0.35 * hash01(p.seed, i, s, k, 97)) * block.height;
+      if (covered(layout.blocks, i, side, along, h)) continue;
+      if (i === 0 && side === layout.door.side && Math.abs(along - layout.door.along) < 0.75 * S) continue;
+      const g = onWall(walls, block, { side, along, y: 0 }, 'crack');
+      for (let j = 0; j < 3; j++) b.box(g, p.light, [0.045 * S, h / 3.3, 0.02 * S], [(j % 2 ? 0.05 : -0.05) * S, (h / 3) * (j + 0.5), 0.06 * S], [0, 0, j % 2 ? 20 : -20]);
+      out.push({ obj: g, top: h });
+    }
+  }
+  return out;
+}
+
+/** Cracks running out across the ground, glowing. */
+function buildLava(b: PartBuilder, body: Group, p: BuildingParams): Group {
+  const S = p.size;
+  const g = new Group();
+  g.name = 'lava';
+  body.add(g);
+  const n = 9;
+  for (let k = 0; k < n; k++) {
+    let a = ((k + 0.6 * hash01(p.seed, 98, k)) / n) * 2 * Math.PI;
+    let [x, z] = [1.3 * S * Math.sin(a), 1.3 * S * Math.cos(a)];
+    for (let j = 0; j < 4; j++) {
+      a += 1.4 * (hash01(p.seed, 99, k, j) - 0.5);
+      const step = 0.38 * S;
+      const [nx, nz] = [x + step * Math.sin(a), z + step * Math.cos(a)];
+      if (Math.hypot(nx, nz) > 2.7 * S) break;
+      b.box(g, p.light, [(0.11 - 0.02 * j) * S, 0.03 * S, step * 1.1], [(x + nx) / 2, 0.015 * S, (z + nz) / 2], [0, a / DEG, 0]);
+      [x, z] = [nx, nz];
+    }
+  }
+  return g;
+}
+
+/** Boulders heaped against the walls. */
+function buildRocks(b: PartBuilder, body: Group, layout: Layout, p: BuildingParams): Group {
+  const g = new Group();
+  g.name = 'rocks';
+  body.add(g);
+  layout.rocks.forEach(([x, z, r], k) => {
+    b.mesh(g, new IcosahedronGeometry(r, 0), k % 3 === 2 ? 'hair' : 'fur', [x, r * 0.85, z], [0, 360 * hash01(p.seed, 93, k), 0]);
+    // a second on top of some, so they read as a crag
+    if (hash01(p.seed, 94, k) < 0.4) b.mesh(g, new IcosahedronGeometry(0.65 * r, 0), 'fur', [x, 1.9 * r, z], [0, 360 * hash01(p.seed, 94, k, 1), 0]);
+  });
+  return g;
+}
+
+/** Broken rock hanging in the air around it, lit from under. */
+function buildChunks(b: PartBuilder, body: Group, p: BuildingParams, floaters: Building['floaters']): Group {
+  const S = p.size;
+  const g = new Group();
+  g.name = 'chunks';
+  body.add(g);
+  for (let k = 0; k < 5; k++) {
+    const a = ((k + 0.5 * hash01(p.seed, 101, k)) / 5) * 2 * Math.PI;
+    const chunk = new Group();
+    const y = (1.2 + 1.4 * hash01(p.seed, 102, k)) * S;
+    chunk.position.set(2.5 * S * Math.sin(a), y, 2.5 * S * Math.cos(a));
+    g.add(chunk);
+    const r = (0.16 + 0.14 * hash01(p.seed, 103, k)) * S;
+    b.mesh(chunk, new IcosahedronGeometry(r, 0), p.walls, [0, 0, 0], [20, 360 * hash01(p.seed, 104, k), 15]);
+    b.mesh(chunk, new ConeGeometry(0.6 * r, r, 5), p.light, [0, -r, 0], [180, 0, 0]);
+    floaters.push({ obj: chunk, y });
+  }
+  return g;
+}
+
 /** Sharpened stakes in a ring. */
 function buildPalisade(b: PartBuilder, body: Group, layout: Layout, p: BuildingParams): Group {
   const S = p.size;
@@ -608,7 +798,7 @@ function buildChimney(b: PartBuilder, roof: Group, at: [number, number], surface
   smoke.position.set(at[0], top + 0.05 * S, at[1]);
   roof.add(smoke);
   // the undead's burn ghostly, elves' and crystal's give off motes of their light, orcs' smoke black
-  const ramp: RampName = p.style === 'orc' ? 'dark' : p.style === 'town' ? 'fur' : p.light;
+  const ramp: RampName = p.style === 'orc' || p.style === 'demon' ? 'dark' : ['town', 'dwarf', 'desert', 'nordic'].includes(p.style) ? 'fur' : p.light;
   return Array.from({ length: PUFFS }, () => b.mesh(smoke, new IcosahedronGeometry(1, 0), ramp));
 }
 
@@ -624,6 +814,7 @@ function buildBanner(b: PartBuilder, roof: Group, block: Block, p: BuildingParam
     case 'dome':
     case 'hide':
     case 'leaf':
+    case 'onion':
       at = [0, rise, 0];
       break;
     case 'crystal':
@@ -632,12 +823,14 @@ function buildBanner(b: PartBuilder, roof: Group, block: Block, p: BuildingParam
       break;
     case 'gable':
     case 'broken':
+    case 'steep':
       at = w >= d ? [end * 0.4 * w, rise, 0] : [0, rise, end * 0.4 * d];
       break;
     case 'stepped':
       // beside the altar
       at = [end * (steppedTiers(block, S)[2][0] / 2 - 0.08 * S), rise, 0];
       break;
+    case 'slab':
     case 'flat':
       at = [end * (w / 2 - 0.1 * S), rise, d / 2 - 0.1 * S];
   }

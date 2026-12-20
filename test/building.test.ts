@@ -46,7 +46,7 @@ const visibleNamed = (b: Building, name: string) => {
 };
 const litWindows = (b: Building) => b.lights.filter((l) => shown(l.pane)).length;
 
-const ALL_TRIMMINGS = { spikes: true, bones: true, graves: true, portico: true, palisade: true, vines: true, pylons: true };
+const ALL_TRIMMINGS = { spikes: true, bones: true, graves: true, portico: true, palisade: true, vines: true, pylons: true, rocks: true, awnings: true, dragons: true, snow: true, lava: true, chunks: true };
 
 /** Every knob at both ends, on a few seeds. */
 const EXTREMES: BuildingParams[] = SEEDS.slice(0, 8).flatMap((seed) => [
@@ -58,8 +58,8 @@ const EXTREMES: BuildingParams[] = SEEDS.slice(0, 8).flatMap((seed) => [
   ...(['spire', 'dome', 'stepped', 'broken'] as const).map((roof) => ({ ...DEFAULT_BUILDING, seed, blocks: 5, floors: 4, roof, spikes: true })),
   { ...styleBuilding({ ...DEFAULT_BUILDING, seed, blocks: 5, floors: 4 }, 'undead'), spikes: true, bones: true, graves: true, portico: true },
   { ...DEFAULT_BUILDING, seed, blocks: 1, floors: 1, size: 1.05, graves: true, bones: true, portico: true, banner: false, spikes: true },
-  ...(['orc', 'elf', 'crystal'] as const).map((style) => ({ ...styleBuilding({ ...DEFAULT_BUILDING, seed, blocks: 5, floors: 4, size: 1.05 }, style), ...ALL_TRIMMINGS })),
-  ...(['hide', 'leaf', 'crystal'] as const).map((roof) => ({ ...DEFAULT_BUILDING, seed, blocks: 5, floors: 4, roof, size: 1.05 })),
+  ...(['orc', 'elf', 'crystal', 'dwarf', 'desert', 'nordic', 'demon'] as const).map((style) => ({ ...styleBuilding({ ...DEFAULT_BUILDING, seed, blocks: 5, floors: 4, size: 1.05 }, style), ...ALL_TRIMMINGS })),
+  ...(['hide', 'leaf', 'crystal', 'slab', 'onion', 'steep'] as const).map((roof) => ({ ...DEFAULT_BUILDING, seed, blocks: 5, floors: 4, roof, size: 1.05 })),
 ]);
 const ALL = [...SEEDS.map(randomBuilding), ...EXTREMES];
 
@@ -191,6 +191,10 @@ describe('building styles', () => {
     expect(roofsOf('orc')).toContain('hide');
     expect(roofsOf('elf')).toContain('leaf');
     expect(roofsOf('crystal')).toContain('crystal');
+    expect(roofsOf('dwarf')).toContain('slab');
+    expect(roofsOf('desert')).toContain('onion');
+    expect(roofsOf('nordic')).toContain('steep');
+    expect(roofsOf('demon')).toContain('spire');
     expect(roofsOf('town')).not.toContain('hide');
   });
 

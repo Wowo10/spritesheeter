@@ -6,9 +6,10 @@ import { MAGIC_RAMPS, type RampName } from '../render/palette';
  * sides to a point; flat: a flat top behind a crenellated parapet; spire: a tall, steep point;
  * dome: a rounded cap; stepped: shrinking tiers, a ziggurat; broken: a gable fallen in, rafters
  * showing through; hide: a tent of skins over poles; leaf: a crown of foliage; crystal: a
- * glowing crystal floating over a flat cap. 'mixed' lets each block pick, as its style would.
+ * glowing crystal floating over a flat cap; slab: heavy courses of stone, one on another; onion:
+ * a swelling dome drawn to a point; steep: a tall gable. 'mixed' lets each block pick, as its style would.
  */
-export const ROOFS = ['mixed', 'gable', 'hip', 'flat', 'spire', 'dome', 'stepped', 'broken', 'hide', 'leaf', 'crystal'] as const;
+export const ROOFS = ['mixed', 'gable', 'hip', 'flat', 'spire', 'dome', 'stepped', 'broken', 'hide', 'leaf', 'crystal', 'slab', 'onion', 'steep'] as const;
 export type Roof = (typeof ROOFS)[number];
 export type BlockRoof = Exclude<Roof, 'mixed'>;
 
@@ -16,9 +17,12 @@ export type BlockRoof = Exclude<Roof, 'mixed'>;
  * town: houses, halls and keeps; undead: crypts, spires and ziggurats, that rise in soul light
  * rather than inside scaffolding, and smoke ghostly; orc: hide tents and spiked forts behind
  * palisades, smoking black; elf: slender halls under leaves and domes, overgrown with vines;
- * crystal: gold shells under domes and floating crystals, lit by strips of light.
+ * crystal: gold shells under domes and floating crystals, lit by strips of light; dwarf: squat,
+ * heavy-doored stone set into rock, lit by forges; desert: sandstone under flat roofs and onion
+ * domes, with awnings; nordic: steep wooden roofs under snow, dragon heads at the gables; demon:
+ * black spires over ground cracked with lava, rocks floating around.
  */
-export const STYLES = ['town', 'undead', 'orc', 'elf', 'crystal'] as const;
+export const STYLES = ['town', 'undead', 'orc', 'elf', 'crystal', 'dwarf', 'desert', 'nordic', 'demon'] as const;
 export type Style = (typeof STYLES)[number];
 
 export const WALL_RAMPS: RampName[] = ['bone', 'paleSkin', 'fur', 'wood', 'tawny', 'leather', 'rotSkin', 'blackSteel', 'hair', 'rust', 'silver', 'gold'];
@@ -62,6 +66,18 @@ export interface BuildingParams {
   vines: boolean;
   /** Obelisks around it, a crystal floating over each. */
   pylons: boolean;
+  /** Boulders heaped against its back and sides. */
+  rocks: boolean;
+  /** Cloth awnings over the door and ground-floor windows. */
+  awnings: boolean;
+  /** Carved dragon heads at the ends of gable ridges. */
+  dragons: boolean;
+  /** Snow lying on the roofs. */
+  snow: boolean;
+  /** Glowing cracks in the ground around it and up its walls. */
+  lava: boolean;
+  /** Chunks of rock floating around it. */
+  chunks: boolean;
   /** A band of the team colour on every roof, whatever the roof's own colour, to tell whose it is. */
   teamRoof: boolean;
 }
@@ -120,6 +136,8 @@ export interface Layout {
   palisade: [x: number, z: number, h: number][];
   /** Obelisks: where they stand. */
   pylons: [x: number, z: number][];
+  /** Boulders: where they lie, and their radius. */
+  rocks: [x: number, z: number, r: number][];
 }
 
 /** Window width and height per unit of size: small and square for orcs, tall for elves, strips of light for crystal. */
@@ -129,10 +147,16 @@ const WINDOW_SIZES: Record<Style, [number, number]> = {
   orc: [0.26, 0.26],
   elf: [0.22, 0.55],
   crystal: [0.5, 0.13],
+  dwarf: [0.22, 0.24],
+  desert: [0.22, 0.4],
+  nordic: [0.24, 0.32],
+  demon: [0.13, 0.55],
 };
 
 /** Storey height per unit of size, in world units: a door just shorter than a unit on foot. */
 const FLOOR = 1.05;
+/** Dwarves build low. */
+const floorOf = (style: Style) => (style === 'dwarf' ? 0.88 : FLOOR);
 /** How far the footprint reaches from the middle, per unit of size, so it fits a 128 px frame. */
 const REACH = 2.2;
 const WINDOW_SPACING = 0.75;
@@ -147,7 +171,7 @@ export function buildingLayout(p: BuildingParams): Layout {
   const S = p.size;
   const rng = mulberry32((p.seed ^ 0x5bd1e995) >>> 0);
   const floors = clampInt(p.floors, 1, MAX_FLOORS);
-  const floorH = FLOOR * S;
+  const floorH = floorOf(p.style) * S;
   const blocks: Block[] = [];
 
   const main = makeBlock(rng, p, {
@@ -184,7 +208,7 @@ export function buildingLayout(p: BuildingParams): Layout {
 
   const [ww, wh] = WINDOW_SIZES[p.style] ?? WINDOW_SIZES.town;
   const window: [number, number] = [ww * S, wh * S];
-  const doorSize: [number, number] = [0.55 * S, 0.85 * S];
+  const doorSize: [number, number] = p.style === 'dwarf' ? [0.72 * S, 0.7 * S] : [0.55 * S, 0.85 * S];
   const door = placeDoor(blocks, doorSize[0]);
   blocks.forEach((b, i) => (b.windows = placeWindows(p, blocks, i, floorH, window, door)));
   const bannerOn = blocks.reduce((best, b, i) => (b.height + b.rise > blocks[best].height + blocks[best].rise ? i : best), 0);
@@ -198,6 +222,7 @@ export function buildingLayout(p: BuildingParams): Layout {
     graves: p.graves ? placeGraves(p, blocks, door) : [],
     palisade: p.palisade ? placePalisade(p, blocks, door) : [],
     pylons: p.pylons ? placePylons(p, blocks, door) : [],
+    rocks: p.rocks ? placeRocks(p, blocks, door) : [],
   };
 }
 
@@ -249,6 +274,30 @@ function placePylons(p: BuildingParams, blocks: Block[], door: Opening): [number
   return out;
 }
 
+/** Boulders against every wall but where the door looks out, bigger toward the back. */
+function placeRocks(p: BuildingParams, blocks: Block[], door: Opening): [number, number, number][] {
+  const S = p.size;
+  const doorAt = doorPoint(blocks, door);
+  const out: [number, number, number][] = [];
+  blocks.forEach((b, i) => {
+    for (const [s, side] of SIDES.entries()) {
+      if (side === 'S') continue;
+      const [nx, nz] = NORMALS[side];
+      const len = nx !== 0 ? b.d : b.w;
+      for (let k = 0; k < 3; k++) {
+        const along = (k - 1) * 0.36 * len;
+        if (hash01(p.seed, 91, i, s, k) >= (side === 'N' ? 0.9 : 0.6) || covered(blocks, i, side, along, 0.1)) continue;
+        const r = (0.22 + 0.22 * hash01(p.seed, 92, i, s, k) + (side === 'N' ? 0.12 : 0)) * S;
+        const x = b.x + nx * (b.w / 2 + 0.3 * r) + (nx === 0 ? along : 0);
+        const z = b.z + nz * (b.d / 2 + 0.3 * r) + (nz === 0 ? along : 0);
+        // kept in close enough to stay in the frame
+        if (Math.hypot(x - doorAt[0], z - doorAt[1]) >= 1.1 * S && Math.hypot(x, z) + r <= 2.9 * S) out.push([x, z, r]);
+      }
+    }
+  });
+  return out;
+}
+
 /** Grave spots on two rings around the footprint, kept by a hash, clear of the blocks and the door. */
 function placeGraves(p: BuildingParams, blocks: Block[], door: Opening): [number, number, number][] {
   const S = p.size;
@@ -282,7 +331,7 @@ function makeBlock(rng: Rng, p: BuildingParams, b: Draft): Block {
   const roof = p.roof === 'mixed' ? mixedRoof(p.style, b.tower, roofDraw) : p.roof;
   const span = Math.min(b.w, b.d);
   const rise = roofRise(roof, span, b.tower, S);
-  const block: Block = { ...b, height: b.floors * FLOOR * S, roof, rise, windows: [] };
+  const block: Block = { ...b, height: b.floors * floorOf(p.style) * S, roof, rise, windows: [] };
   // the main block always smokes; others now and then
   if (p.chimneys && CHIMNEY_ROOFS.includes(roof) && !b.tower && (b.parent < 0 || chimneyDraw < 0.4)) {
     const along = (alongDraw < 0.5 ? -1 : 1) * 0.28;
@@ -294,7 +343,7 @@ function makeBlock(rng: Rng, p: BuildingParams, b: Draft): Block {
 }
 
 /** Roofs a chimney goes through. */
-const CHIMNEY_ROOFS: BlockRoof[] = ['gable', 'hip', 'broken', 'hide'];
+const CHIMNEY_ROOFS: BlockRoof[] = ['gable', 'hip', 'broken', 'hide', 'slab', 'steep'];
 
 /** Each style's roofs for `mixed`, with their odds: for towers, and for the rest. */
 const MIXED_ROOFS: Record<Style, [tower: [BlockRoof, number][], other: [BlockRoof, number][]]> = {
@@ -303,6 +352,10 @@ const MIXED_ROOFS: Record<Style, [tower: [BlockRoof, number][], other: [BlockRoo
   orc: [[['flat', 0.6], ['hide', 0.4]], [['hide', 0.55], ['flat', 0.3], ['broken', 0.15]]],
   elf: [[['spire', 0.6], ['leaf', 0.4]], [['leaf', 0.45], ['dome', 0.25], ['spire', 0.15], ['hip', 0.15]]],
   crystal: [[['crystal', 0.6], ['dome', 0.4]], [['dome', 0.4], ['crystal', 0.35], ['flat', 0.25]]],
+  dwarf: [[['slab', 0.6], ['flat', 0.4]], [['slab', 0.6], ['flat', 0.2], ['gable', 0.2]]],
+  desert: [[['onion', 0.7], ['flat', 0.3]], [['flat', 0.7], ['onion', 0.2], ['dome', 0.1]]],
+  nordic: [[['steep', 0.6], ['hip', 0.4]], [['steep', 0.85], ['hip', 0.15]]],
+  demon: [[['spire', 0.85], ['flat', 0.15]], [['spire', 0.5], ['stepped', 0.25], ['flat', 0.25]]],
 };
 
 function mixedRoof(style: Style, tower: boolean, draw: number): BlockRoof {
@@ -334,6 +387,12 @@ function roofRise(roof: BlockRoof, span: number, tower: boolean, S: number): num
       return Math.min(0.6 * span, 1.0 * S);
     case 'crystal':
       return Math.min((tower ? 1.0 : 0.7) * span, 1.15 * S);
+    case 'slab':
+      return Math.min(0.35 * span, 0.6 * S);
+    case 'onion':
+      return Math.min(0.9 * span, 1.15 * S);
+    case 'steep':
+      return Math.min(0.85 * span, 1.4 * S);
   }
 }
 
@@ -468,6 +527,12 @@ export const DEFAULT_BUILDING: BuildingParams = {
   palisade: false,
   vines: false,
   pylons: false,
+  rocks: false,
+  awnings: false,
+  dragons: false,
+  snow: false,
+  lava: false,
+  chunks: false,
   teamRoof: true,
 };
 
@@ -477,7 +542,7 @@ interface StyleLook {
   trim: RampName[];
   roofs: RampName[];
   lights: RampName[];
-  odds: Partial<Record<'spikes' | 'bones' | 'graves' | 'portico' | 'palisade' | 'vines' | 'pylons', number>>;
+  odds: Partial<Record<'spikes' | 'bones' | 'graves' | 'portico' | 'palisade' | 'vines' | 'pylons' | 'rocks' | 'awnings' | 'dragons' | 'snow' | 'lava' | 'chunks', number>>;
 }
 
 const LOOKS: Record<Exclude<Style, 'town'>, StyleLook> = {
@@ -509,9 +574,37 @@ const LOOKS: Record<Exclude<Style, 'town'>, StyleLook> = {
     lights: ['arcane', 'arcane', 'holy', 'venom'],
     odds: { pylons: 0.7, portico: 0.3 },
   },
+  dwarf: {
+    walls: ['fur', 'silver', 'blackSteel', 'rust'],
+    trim: ['dark', 'blackSteel', 'gold', 'rust'],
+    roofs: ['fur', 'blackSteel', 'hair', 'verdigris'],
+    lights: ['fire'],
+    odds: { rocks: 0.95, portico: 0.4, spikes: 0.15 },
+  },
+  desert: {
+    walls: ['tawny', 'bone', 'tawny', 'paleSkin'],
+    trim: ['wood', 'rust', 'gold', 'leather'],
+    roofs: ['gold', 'blue', 'verdigris', 'red', 'team'],
+    lights: ['fire', 'holy', 'holy'],
+    odds: { awnings: 0.9, portico: 0.3 },
+  },
+  nordic: {
+    walls: ['wood', 'leather', 'hair'],
+    trim: ['hair', 'dark', 'gold'],
+    roofs: ['leather', 'hair', 'wood', 'blue', 'red'],
+    lights: ['fire', 'fire', 'holy'],
+    odds: { dragons: 0.9, snow: 0.8, palisade: 0.2 },
+  },
+  demon: {
+    walls: ['blackSteel', 'dark', 'blackSteel'],
+    trim: ['dark', 'rust', 'red'],
+    roofs: ['blackSteel', 'dark'],
+    lights: ['fire'],
+    odds: { lava: 0.95, chunks: 0.85, spikes: 0.8, bones: 0.3 },
+  },
 };
 
-const NO_TRIMMINGS = { spikes: false, bones: false, graves: false, portico: false, palisade: false, vines: false, pylons: false };
+const NO_TRIMMINGS = { spikes: false, bones: false, graves: false, portico: false, palisade: false, vines: false, pylons: false, rocks: false, awnings: false, dragons: false, snow: false, lava: false, chunks: false };
 
 /**
  * The colours and trimmings of a style, for the seed: what a building of that style looks like
@@ -584,12 +677,18 @@ export function randomBuilding(seed: number): BuildingParams {
     palisade: false,
     vines: false,
     pylons: false,
+    rocks: false,
+    awnings: false,
+    dragons: false,
+    snow: false,
+    lava: false,
+    chunks: false,
     teamRoof: true,
   };
   // drawn after the rest, so the town houses are as they were
   const styleDraw = rng();
   town.portico = rng() < 0.15;
-  const style: Style = styleDraw < 0.22 ? 'undead' : styleDraw < 0.36 ? 'orc' : styleDraw < 0.5 ? 'elf' : styleDraw < 0.6 ? 'crystal' : 'town';
+  const style: Style = styleDraw < 0.22 ? 'undead' : styleDraw < 0.36 ? 'orc' : styleDraw < 0.5 ? 'elf' : styleDraw < 0.6 ? 'crystal' : styleDraw < 0.65 ? 'dwarf' : styleDraw < 0.7 ? 'desert' : styleDraw < 0.75 ? 'nordic' : styleDraw < 0.8 ? 'demon' : 'town';
   return style === 'town' ? town : styleBuilding(town, style);
 }
 

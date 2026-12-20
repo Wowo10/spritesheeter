@@ -127,9 +127,9 @@ The stone and javelin a catapult or ballista shoots are on the [effects sheet](#
 
 ### Buildings
 
-With **type** set to `building`, the unit is a house, hall or keep; a crypt, spire or ziggurat of the undead; an orc hide tent or spiked fort; an elven hall under leaves; or a crystal-topped shell. Buildings have **no presets**: every one is put together from random blocks, laid out by its **seed**. 🎲 **randomize** or a new seed gives a new building; the same seed always gives the same one.
+With **type** set to `building`, the unit is a house, hall or keep; a crypt, spire or ziggurat of the undead; an orc hide tent or spiked fort; an elven hall under leaves; a crystal-topped shell; a dwarven stronghold in the rock; a desert house under an onion dome; a snowed-in nordic longhouse; or a demon spire over lava. Buildings have **no presets**: every one is put together from random blocks, laid out by its **seed**. 🎲 **randomize** or a new seed gives a new building; the same seed always gives the same one.
 
-A main block goes down first, its front door facing the camera in the `S` column. More blocks are built flush against it and against each other: lower annexes along the walls, and narrow towers a storey taller at the corners. They never overlap, and the whole footprint stays small enough for a 128 px frame at the default **pixels / unit**. Each block gets a roof: a `gable` (two slopes and a ridge), a `hip` (sloping on all four sides, steep on towers), `flat` (behind a crenellated parapet), a tall `spire`, a `dome`, `stepped` tiers with a burning altar on top, `broken` (a gable fallen in, rafters showing), `hide` (a tent of skins, poles crossing out of the top), `leaf` (a crown of foliage) or `crystal` (a glowing crystal floating and turning over a flat cap). You can then steer it:
+A main block goes down first, its front door facing the camera in the `S` column. More blocks are built flush against it and against each other: lower annexes along the walls, and narrow towers a storey taller at the corners. They never overlap, and the whole footprint stays small enough for a 128 px frame at the default **pixels / unit**. Each block gets a roof: a `gable` (two slopes and a ridge), a `hip` (sloping on all four sides, steep on towers), `flat` (behind a crenellated parapet), a tall `spire`, a `dome`, `stepped` tiers with a burning altar on top, `broken` (a gable fallen in, rafters showing), `hide` (a tent of skins, poles crossing out of the top), `leaf` (a crown of foliage) `crystal` (a glowing crystal floating and turning over a flat cap), `slab` (heavy courses of stone), `onion` (a swelling dome drawn to a point) or `steep` (a tall gable). You can then steer it:
 
 - **style:** picking one brings its colours and trimmings for the seed, which you can then change one by one, and sets the roof back to `mixed`. The style decides what `mixed` roofs pick, the shape of the windows, how it goes up in `build` and what comes out of its chimneys:
 
@@ -140,8 +140,12 @@ A main block goes down first, its front door facing the camera in the `S` column
   | `orc` | hide, flat, broken | small, square | scaffolding | black smoke | spikes, skulls & tusks, palisade |
   | `elf` | leaf, dome, spire, hip | tall, narrow | pillars of light, green ground | motes of its light | vines, door columns |
   | `crystal` | dome, crystal, flat | strips of light | pillars of light | motes of its light | crystal pylons, door columns |
+  | `dwarf` | slab, flat, gable; lower storeys, wide iron-banded door | small | scaffolding | grey smoke | rocks, door columns |
+  | `desert` | flat, onion, dome | narrow | scaffolding | grey smoke | awnings, door columns |
+  | `nordic` | steep, hip | small | scaffolding | grey smoke | dragon heads, snow |
+  | `demon` | spire, stepped, flat | tall slits | pillars of light | black smoke | lava cracks, floating rocks, spikes |
 
-  About 40% of random seeds come up in a style other than `town`.
+  About 60% of random seeds come up in a style other than `town`.
 - **size:** overall scale
 - **blocks:** how many blocks it tries to fit (1–5). Raising it adds blocks without moving the ones already there.
 - **storeys:** of the main block (1–4); annexes are as tall or lower, towers taller
@@ -156,6 +160,12 @@ A main block goes down first, its front door facing the camera in the `S` column
 - **palisade:** a ring of sharpened stakes around it, open before the door
 - **vines:** climbing the walls near the corners, leaves at their tips
 - **crystal pylons:** two to four obelisks around it, a crystal floating and turning over each
+- **rocks:** boulders heaped against the back and sides
+- **awnings:** striped cloth over the door and ground-floor windows
+- **dragon heads:** at the ends of gable ridges
+- **snow:** on gables, hips, spires and flat tops
+- **lava cracks:** glowing across the ground and up the walls
+- **floating rocks:** chunks bobbing in the air around it
 - **team color on roof:** on by default. A band of the team colour on every roof, whatever the roof's own colour: along the eaves of gables, around the foot of hips, spires, domes and hide tents, on the merlons of flat tops, the lips of stepped tiers and the rim of crystal caps, and as a sash under leaves
 - **Colours:** walls, trim (plinth, corner posts, beams, window frames, chimneys), roof and light (what glows in the windows)
 

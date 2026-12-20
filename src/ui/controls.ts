@@ -191,6 +191,12 @@ export function buildingControllers(p: BuildingParams, folder: GUI, onChange: ()
     folder.add(p, 'palisade'),
     folder.add(p, 'vines'),
     folder.add(p, 'pylons').name('crystal pylons'),
+    folder.add(p, 'rocks'),
+    folder.add(p, 'awnings'),
+    folder.add(p, 'dragons').name('dragon heads'),
+    folder.add(p, 'snow'),
+    folder.add(p, 'lava').name('lava cracks'),
+    folder.add(p, 'chunks').name('floating rocks'),
     folder.add(p, 'teamRoof').name('team color on roof'),
   ];
   controllers.forEach((c) => c.onFinishChange(onChange));

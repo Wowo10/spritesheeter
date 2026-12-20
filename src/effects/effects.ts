@@ -5,7 +5,7 @@ import type { RampName } from '../render/palette';
 import { disposeTree, PartBuilder } from '../unit/parts';
 
 // new effects go last: rows of sheets games already use must not shift
-export const EFFECT_NAMES = ['arrow', 'bolt', 'fireball', 'impact', 'puff', 'stone', 'javelin', 'bomb', 'throwingAxe', 'blast', 'bullet'] as const;
+export const EFFECT_NAMES = ['arrow', 'bolt', 'fireball', 'impact', 'puff', 'stone', 'javelin', 'bomb', 'throwingAxe', 'blast', 'bullet', 'cannonball'] as const;
 export type EffectName = (typeof EFFECT_NAMES)[number];
 
 /** One row of the effects sheet. */
@@ -34,7 +34,7 @@ export const FADED = 0.25;
  * Spells (bolt, fireball, impact) are in `magic`; the arrow's and javelin's fletching is
  * team-coloured. Stones and javelins are what catapults and ballistas shoot; javelins, bombs
  * and throwing axes are also thrown by hand, and bombs go off in a fiery blast. Muskets and
- * pistols fire bullets.
+ * pistols fire bullets, and cannons cannonballs.
  */
 export function buildEffects(mats: MaterialLibrary, magic: RampName): Effects {
   const b = new PartBuilder(mats);
@@ -62,6 +62,7 @@ export function buildEffects(mats: MaterialLibrary, magic: RampName): Effects {
   const throwingAxe = buildThrowingAxe(b, groups.throwingAxe);
   const blast = buildBlast(b, groups.blast);
   const bullet = buildBullet(b, groups.bullet);
+  const cannonball = buildCannonball(b, groups.cannonball);
 
   const def = (name: EffectName, frames: number, fps: number, loop: boolean, pose: (t: number) => number): EffectDef => ({
     name,
@@ -87,6 +88,7 @@ export function buildEffects(mats: MaterialLibrary, magic: RampName): Effects {
       def('throwingAxe', 4, 14, true, throwingAxe),
       def('blast', 5, 12, false, blast),
       def('bullet', 1, 1, true, bullet),
+      def('cannonball', 1, 1, true, cannonball),
     ],
   };
 }
@@ -274,5 +276,12 @@ function buildBlast(b: PartBuilder, g: Group): (t: number) => number {
 function buildBullet(b: PartBuilder, g: Group): (t: number) => number {
   b.mesh(g, new IcosahedronGeometry(0.08, 0), 'dark', [0, 0, 0.2]);
   b.box(g, 'bone', [0.05, 0.05, 0.4], [0, 0, -0.06]);
+  return () => 1;
+}
+
+/** A cannon's iron ball, with a short pale streak of its flight behind it. */
+function buildCannonball(b: PartBuilder, g: Group): (t: number) => number {
+  b.mesh(g, new IcosahedronGeometry(0.17, 1), 'dark', [0, 0, 0.1]);
+  b.box(g, 'bone', [0.1, 0.1, 0.36], [0, 0, -0.2]);
   return () => 1;
 }

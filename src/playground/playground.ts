@@ -5,7 +5,7 @@ import { drawDepot, drawMine } from './props';
 import { directionOf, durationOf, frameAt, SpriteSet, yawOf, type Strip } from './sprites';
 
 /** Effects-sheet rows a unit can shoot. */
-export type Projectile = 'arrow' | 'bolt' | 'fireball' | 'stone' | 'javelin' | 'bomb' | 'throwingAxe' | 'bullet';
+export type Projectile = 'arrow' | 'bolt' | 'fireball' | 'stone' | 'javelin' | 'bomb' | 'throwingAxe' | 'bullet' | 'cannonball';
 
 export interface PlaygroundOptions {
   /** Shown in the status bar. */
@@ -130,11 +130,11 @@ const GOLD_PER_TRIP = 10;
 const RESPAWN = 3;
 
 // ranges and speeds are in frame widths (a frame's size in world units), so they suit any scale
-const RANGE: Record<Projectile, number> = { arrow: 3.2, javelin: 3.6, stone: 4.2, bolt: 3, fireball: 2.4, bomb: 2.8, throwingAxe: 2.6, bullet: 3.4 };
-const SPEED: Record<Projectile, number> = { arrow: 6, javelin: 6, stone: 2.6, bolt: 3.5, fireball: 3, bomb: 2.6, throwingAxe: 5, bullet: 14 };
+const RANGE: Record<Projectile, number> = { arrow: 3.2, javelin: 3.6, stone: 4.2, bolt: 3, fireball: 2.4, bomb: 2.8, throwingAxe: 2.6, bullet: 3.4, cannonball: 4.4 };
+const SPEED: Record<Projectile, number> = { arrow: 6, javelin: 6, stone: 2.6, bolt: 3.5, fireball: 3, bomb: 2.6, throwingAxe: 5, bullet: 14, cannonball: 5 };
 /** Peak height of the flight, per unit of distance. */
-const ARC: Record<Projectile, number> = { arrow: 0.15, javelin: 0.08, stone: 0.4, bolt: 0, fireball: 0, bomb: 0.45, throwingAxe: 0.12, bullet: 0 };
-const BURST: Record<Projectile, Shot['burst']> = { arrow: null, javelin: null, stone: 'puff', bolt: 'impact', fireball: 'impact', bomb: 'blast', throwingAxe: null, bullet: 'puff' };
+const ARC: Record<Projectile, number> = { arrow: 0.15, javelin: 0.08, stone: 0.4, bolt: 0, fireball: 0, bomb: 0.45, throwingAxe: 0.12, bullet: 0, cannonball: 0.15 };
+const BURST: Record<Projectile, Shot['burst']> = { arrow: null, javelin: null, stone: 'puff', bolt: 'impact', fireball: 'impact', bomb: 'blast', throwingAxe: null, bullet: 'puff', cannonball: 'blast' };
 const CHANNEL_RANGE = 2;
 
 const COMMANDS = [

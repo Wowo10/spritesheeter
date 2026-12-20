@@ -102,7 +102,7 @@ export function projectileOf(u: UnitParams): Projectile | null {
 }
 
 /** What a vehicle's weapon shoots, whether it attacks or "casts"; a ram strikes up close. */
-const VEHICLE_SHOTS: Record<VehicleParams['weapon'], Projectile | null> = { ram: null, catapult: 'stone', ballista: 'javelin', flamethrower: 'fireball' };
+const VEHICLE_SHOTS: Record<VehicleParams['weapon'], Projectile | null> = { ram: null, catapult: 'stone', ballista: 'javelin', flamethrower: 'fireball', cannon: 'cannonball' };
 
 const humanoid: KindDef<UnitParams> = {
   presets: PRESETS,

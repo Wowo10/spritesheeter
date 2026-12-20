@@ -127,6 +127,19 @@ describe('vehicle presets', () => {
     expect(reach('channel', 0)).toBeGreaterThan(reach('idle', 0) + 0.6);
   });
 
+  it('the cannon fires: a flash and smoke at the muzzle, and the barrel recoils', () => {
+    const p = VEHICLE_PRESETS.cannon;
+    const shown = (name: string, t: number, part: string) => posed(p, name, t, (v) => named(v, part).visible);
+    const breech = (t: number) => posed(p, 'attack', t, (v) => bounds(named(v, 'barrel')).min.z);
+    expect(shown('idle', 0, 'flame')).toBe(false);
+    expect(shown('attack', 0, 'flame')).toBe(false);
+    expect(shown('attack', 0.24, 'flame')).toBe(true);
+    expect(shown('attack', 0.5, 'smoke')).toBe(true);
+    expect(shown('attack', 1, 'smoke')).toBe(false);
+    expect(breech(0.35)).toBeLessThan(breech(0) - 0.15);
+    expect(breech(1)).toBeCloseTo(breech(0));
+  });
+
   it('random vehicles are repeatable, with every weapon', () => {
     const seen = new Set<string>();
     for (let seed = 1; seed < 60; seed++) {

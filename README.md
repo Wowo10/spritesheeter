@@ -102,17 +102,18 @@ A rider on its mount is far taller than a unit on foot, so switching to `mounted
 
 ### Vehicles
 
-With **type** set to `vehicle`, the unit is a wheeled siege engine, without a crew. Presets: ram, catapult, ballista, flamethrower. **🎲 randomize** varies one of them. You can then tweak:
+With **type** set to `vehicle`, the unit is a wheeled siege engine, without a crew. Presets: ram, catapult, ballista, flamethrower, cannon. **🎲 randomize** varies one of them. You can then tweak:
 
 - **weapon:** what the frame carries:
   - `ram`: an iron-headed log hung on ropes from two A-frames
   - `catapult`: a throwing arm on a torsion axle, its cup holding a stone, with a winch at the back
   - `ballista`: a giant crossbow on a post, loaded with a javelin
   - `flamethrower`: a tank with a pump lever and a nozzle ending in a beast's head
+  - `cannon`: an iron barrel on a wooden carriage, with a pile of cannonballs at the back
 - **Frame:** size, length and width, wheels per side (1–3) and their size
 - **roof:** a peaked roof of hides over the deck. Only the ram and flamethrower get one; it would be in the way of a throwing arm or a bow.
 - **banner:** a flag on a pole at a back corner
-- **Colours:** wood, metal, roof and flag (team by default), and the flamethrower's **flame color**
+- **Colours:** wood, metal, roof and flag (team by default), and the flamethrower's **flame color** (also the cannon's muzzle flash)
 
 Vehicles fill the same rows as units:
 
@@ -121,7 +122,7 @@ Vehicles fill the same rows as units:
 | `idle` | stands still, the flag stirring; a flamethrower keeps a pilot light burning |
 | `walk`, `carry` | rolls along, jolting, the wheels turning a quarter turn per loop |
 | `run` | rolls twice as fast |
-| `attack`, `cast` | fires: the ram swings back and strikes; the catapult's arm whips up against its crossbar and is winched back down; the ballista looses and is wound back; the flamethrower pumps out a burst of fire |
+| `attack`, `cast` | fires: the ram swings back and strikes; the catapult's arm whips up against its crossbar and is winched back down; the ballista looses and is wound back; the flamethrower pumps out a burst of fire; the cannon flashes and smokes, recoils, and is rolled forward and reloaded from its pile |
 | `channel` | a flamethrower pours out a steady stream; anything else stands ready |
 | `hit` | jolts and shudders |
 | `work` | stands still |
@@ -131,7 +132,7 @@ Vehicles fill the same rows as units:
 
 The wheels have four spokes, so a quarter turn per loop repeats seamlessly. To keep them from skidding, move a walking vehicle about 0.4 of a wheel's height per loop.
 
-The stone and javelin a catapult or ballista shoots are on the [effects sheet](#effects). Vehicles are long, so switching to `vehicle` raises the **frameSize** to 64 px.
+The stone, javelin and cannonball a catapult, ballista or cannon shoots are on the [effects sheet](#effects). Vehicles are long, so switching to `vehicle` raises the **frameSize** to 64 px.
 
 ### Buildings
 
@@ -247,6 +248,11 @@ The **Effects** panel shows a second, small sheet of what units fire and leave b
 | `puff` | a cloud of grey dust where a unit fell | 5, plays once |
 | `stone` | a boulder from a catapult, tumbling | 4, looping |
 | `javelin` | a ballista's javelin, team-coloured fletching | 1 |
+| `bomb` | a thrown bomb, tumbling, its fuse sparking | 4, looping |
+| `throwingAxe` | a hand axe spinning end over end | 4, looping |
+| `blast` | a bomb or cannonball going off in fire and smoke | 5, plays once |
+| `bullet` | a musket or pistol ball with a pale streak behind | 1 |
+| `cannonball` | a cannon's iron ball with a pale streak behind | 1 |
 
 `bolt`, `fireball` and `impact` use the unit's **magic color** (a vehicle's **flame color**), so they match its cast effect. The effects sheet follows the **Sprite** and **Lighting** settings. It doesn't re-render when you change the unit's body, so tweaking a unit stays quick.
 
@@ -282,7 +288,7 @@ The portrait doesn't re-render when you change its own settings, only when the u
 - **T** taunt, **G** gather, **S** stop. **R** switches moves between `walk` and `run`.
 - **Wheel** zooms in whole pixels, **middle-drag** pans, **Esc** closes.
 
-Units move as far per loop as their legs (or wheels) carry them, so you can see whether the feet slide. Bows and crossbows shoot arrows; javelins, throwing axes and bombs are thrown, bombs bursting into flame; muskets and pistols fire bullets; catapults, ballistas and flamethrowers shoot stones, javelins and fire. Everything else fights in melee. `cast` throws a spell bolt, or a fireball for beasts with **magic breath**. A beast without breath just roars. `channel` burns whatever it's aimed at. A hurt unit flinches (`hit`) and an idle one strikes back. At 0 HP it plays `death`, rots through `decay` at a stage a second, turns to dust and comes back a few seconds later. Gathering loops `work` at the mine for a few seconds, then `carry` back to the depot. Rows the sheet doesn't have are stood in for by similar ones (`run` by `walk`, `carry` by `walk`, `cast` by `attack`), or by `idle`.
+Units move as far per loop as their legs (or wheels) carry them, so you can see whether the feet slide. Bows and crossbows shoot arrows; javelins, throwing axes and bombs are thrown, bombs bursting into flame; muskets and pistols fire bullets; catapults, ballistas, flamethrowers and cannons shoot stones, javelins, fire and cannonballs, cannonballs bursting into flame. Everything else fights in melee. `cast` throws a spell bolt, or a fireball for beasts with **magic breath**. A beast without breath just roars. `channel` burns whatever it's aimed at. A hurt unit flinches (`hit`) and an idle one strikes back. At 0 HP it plays `death`, rots through `decay` at a stage a second, turns to dust and comes back a few seconds later. Gathering loops `work` at the mine for a few seconds, then `carry` back to the depot. Rows the sheet doesn't have are stood in for by similar ones (`run` by `walk`, `carry` by `walk`, `cast` by `attack`), or by `idle`.
 
 ## Undo
 

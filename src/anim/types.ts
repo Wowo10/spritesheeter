@@ -127,7 +127,7 @@ export interface BeastPose {
  * A vehicle's pose. Rigid but for its moving parts: wheels, the weapon, a winch, a flag.
  * The weapon's `stroke` means the same for every kind of weapon: 0 at rest (ram hanging,
  * catapult arm cocked back, ballista drawn), 1 at the end of the blow or shot (ram swung
- * forward, arm against its crossbar, bowstring straight), below 0 pulled back past rest.
+ * forward, arm against its crossbar, bowstring straight, cannon recoiled), below 0 pulled back past rest.
  */
 export interface VehiclePose {
   /** How far every wheel has turned, in degrees; > 0 rolls forward. */
@@ -143,6 +143,8 @@ export interface VehiclePose {
   winch?: number;
   /** The flamethrower's fire: size (0 hides it, 1 a full burst) and a flicker phase in cycles. */
   flame?: { scale: number; flicker: number };
+  /** The cannon's smoke after a shot: 0 none yet, rising to 1 as it billows out and clears. */
+  smoke?: number;
   /** Swing of the flag, in degrees. */
   flag?: number;
   /** 0-1: broken down, wheels off one side, the frame tipped onto the ground, the weapon slack. */

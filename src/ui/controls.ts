@@ -157,7 +157,7 @@ export function beastControllers(b: BeastParams, folder: GUI, onChange: () => vo
 export function vehicleControllers(v: VehicleParams, folder: GUI, onChange: () => void): Controller[] {
   const controllers = [
     folder.add(v, 'weapon', WEAPONS),
-    folder.add(v, 'flame', rampOptions(MAGIC_RAMPS)).name('flame color'),
+    folder.add(v, 'flame', rampOptions(MAGIC_RAMPS)).name('flame / flash color'),
     folder.add(v, 'size', 0.6, 1.4, 0.01),
     folder.add(v, 'length', 0.6, 1.4, 0.01),
     folder.add(v, 'width', 0.6, 1.4, 0.01),

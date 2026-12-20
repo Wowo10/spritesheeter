@@ -4,9 +4,9 @@ import { RANDOM_METAL_RAMPS, type RampName } from '../render/palette';
 /**
  * ram: an iron-headed log hung on ropes and swung into gates; catapult: a throwing arm that
  * flings stones; ballista: a giant crossbow shooting javelins; flamethrower: a pumped tank
- * spraying fire from a nozzle.
+ * spraying fire from a nozzle; cannon: an iron barrel on a wheeled carriage, firing cannonballs.
  */
-export const WEAPONS = ['ram', 'catapult', 'ballista', 'flamethrower'] as const;
+export const WEAPONS = ['ram', 'catapult', 'ballista', 'flamethrower', 'cannon'] as const;
 export type Weapon = (typeof WEAPONS)[number];
 
 /** Timber colours for the frame, wheels and weapon. */
@@ -33,7 +33,7 @@ export interface VehicleParams {
   rusty: boolean;
   /** Roof hides and flag. */
   cloth: RampName;
-  /** The flamethrower's fire. */
+  /** The flamethrower's fire and the cannon's muzzle flash. */
   flame: RampName;
 }
 
@@ -96,6 +96,7 @@ export const VEHICLE_PRESETS: Record<string, VehicleParams> = {
   catapult: { ...BASE, weapon: 'catapult', length: 1.1, wheelSize: 1.1 },
   ballista: { ...BASE, weapon: 'ballista', length: 0.8, width: 0.85, wheelSize: 0.9 },
   flamethrower: { ...BASE, weapon: 'flamethrower', width: 0.9 },
+  cannon: { ...BASE, weapon: 'cannon', length: 0.9, width: 0.8, wheelSize: 1.15, metal: 'blackSteel' },
 };
 
 export function randomVehicle(seed: number): VehicleParams {

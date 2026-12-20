@@ -17,6 +17,8 @@ interface WeaponRig {
   winch?: Group;
   /** Fire from the nozzle: hidden unless a pose lights it; its tongues flicker. */
   flame?: { group: Group; tongues: Mesh[]; size: number };
+  /** Billows smoke for a pose's `smoke` (see VehiclePose). */
+  smoke?: (amount: number) => void;
 }
 
 export interface Vehicle {
@@ -355,11 +357,103 @@ const buildFlamethrower: WeaponBuilder = (b, frame, p, d) => {
   };
 };
 
+/**
+ * An iron barrel on a wooden carriage: two cheeks holding its trunnions, aimed a little up,
+ * its flared muzzle past the front of the deck. A pile of cannonballs sits at the back, its
+ * top ball the next shot. Stroke 1 has the carriage slid back in recoil.
+ */
+const buildCannon: WeaponBuilder = (b, frame, p, d) => {
+  const { length: L, width: W, beam, deckY } = d;
+  const S = p.size;
+  const breechR = Math.min(0.14 * S, W * 0.2);
+  const muzzleR = breechR * 0.72;
+  const trunnionY = deckY + 0.26 * S;
+  const trunnionZ = -0.08 * L;
+  const tip = L / 2 + 0.22 * S;
+  const tilt = 8;
+
+  // slides back on the deck as it fires
+  const carriage = pivot(frame, 'carriage', [0, 0, 0]);
+  const cheekH = trunnionY - deckY + breechR * 0.4;
+  for (const side of SIDES) {
+    const x = side * (breechR + 0.04 * S);
+    b.box(carriage, p.wood, [0.07 * S, cheekH, 0.5 * S], [x, deckY + cheekH / 2, trunnionZ - 0.06 * S]);
+    // a step down at the back, the cheek's usual stair shape
+    b.box(carriage, p.wood, [0.07 * S, cheekH * 0.5, 0.2 * S], [x, deckY + cheekH * 0.25, trunnionZ - 0.4 * S]);
+  }
+  b.box(carriage, p.wood, [breechR * 2 + 0.15 * S, 0.06 * S, 0.12 * S], [0, deckY + 0.03 * S, trunnionZ - 0.4 * S]); // transom
+  b.cylinder(carriage, p.metal, 0.035 * S, breechR * 2 + 0.22 * S, [0, trunnionY, trunnionZ], [0, 0, 90], 6);
+
+  // the barrel runs along +Z from its trunnions
+  const barrel = pivot(carriage, 'barrel', [0, trunnionY, trunnionZ]);
+  barrel.rotation.x = -tilt * DEG;
+  const front = (tip - trunnionZ) / Math.cos(tilt * DEG);
+  const back = 0.32 * S;
+  const len = front + back;
+  b.taper(barrel, p.metal, muzzleR, breechR, len, [0, 0, (front - back) / 2], [90, 0, 0]);
+  // reinforcing bands, the muzzle's lip and the knob at the breech
+  for (const k of [0.12, 0.45]) b.cylinder(barrel, p.metal, breechR * (1.12 - 0.3 * k), 0.05 * S, [0, 0, -back + k * len], [90, 0, 0], 10);
+  b.taper(barrel, p.metal, muzzleR * 1.35, muzzleR * 1.05, 0.1 * S, [0, 0, front - 0.05 * S], [90, 0, 0]);
+  b.cylinder(barrel, 'dark', muzzleR * 0.7, 0.02 * S, [0, 0, front + 0.001], [90, 0, 0], 10); // the bore
+  b.mesh(barrel, new IcosahedronGeometry(breechR * 0.55, 0), p.metal, [0, 0, -back - breechR * 0.3]);
+
+  // the muzzle flash: a short burst, using the fire rig the flamethrower has
+  const group = pivot(barrel, 'flame', [0, 0, front + 0.08 * S]);
+  group.visible = false;
+  b.mesh(group, new IcosahedronGeometry(0.17 * S, 0), p.flame);
+  const tongues = Array.from({ length: 5 }, (_, i) => {
+    const a = (i / 5) * Math.PI * 2;
+    return b.cone(group, p.flame, 0.14 * S, 1, [Math.cos(a) * 0.09 * S, Math.sin(a) * 0.09 * S, 0], [90, 0, 0]);
+  });
+
+  // smoke from the muzzle, left behind where it was fired: on the frame, not the carriage
+  const muzzleY = trunnionY + front * Math.sin(tilt * DEG);
+  const smokeAt = pivot(frame, 'smoke', [0, muzzleY, tip + 0.1 * S]);
+  smokeAt.visible = false;
+  const offsets: [number, number, number][] = [
+    [0, 0, 0.1],
+    [0.14, 0.05, 0],
+    [-0.13, 0.08, -0.05],
+    [0.02, 0.16, -0.1],
+  ];
+  const puffs = offsets.map((o) => b.mesh(smokeAt, new IcosahedronGeometry(1, 0), 'fur', o));
+
+  // the pile at the back, beside the banner's corner; its top ball is the next shot
+  const ballR = 0.075 * S;
+  const pileX = W * 0.18;
+  const pileZ = -L / 2 + beam + ballR + 0.03 * S;
+  for (const dx of [-1, 1]) b.mesh(frame, new IcosahedronGeometry(ballR, 1), 'dark', [pileX + dx * ballR, deckY + ballR, pileZ]);
+  const load = pivot(frame, 'load', [pileX, deckY + ballR * 2.6, pileZ]);
+  b.mesh(load, new IcosahedronGeometry(ballR, 1), 'dark');
+
+  const RECOIL = 0.2 * S;
+  return {
+    pose: (stroke, wreck) => {
+      carriage.position.z = -RECOIL * stroke * (1 - wreck);
+      // broken down, the barrel slumps nose-first off its trunnions
+      barrel.rotation.x = (-tilt + (tilt + 14) * wreck) * DEG;
+      barrel.position.y = trunnionY - 0.06 * S * wreck;
+    },
+    load,
+    flame: { group, tongues, size: S * 0.6 },
+    smoke: (amount) => {
+      smokeAt.visible = amount > 0.01 && amount < 0.99;
+      puffs.forEach((c, i) => {
+        const [x, y, z] = offsets[i];
+        const spread = 1 + 1.5 * amount;
+        c.position.set(x * spread, y * spread + 0.35 * S * amount, z * spread + 0.15 * S * amount);
+        c.scale.setScalar(S * (0.1 + 0.14 * Math.sqrt(amount)) * (1 - 0.6 * amount * amount) * (i === 0 ? 1.2 : 1));
+      });
+    },
+  };
+};
+
 const WEAPON_BUILDERS: Record<VehicleParams['weapon'], WeaponBuilder> = {
   ram: buildRam,
   catapult: buildCatapult,
   ballista: buildBallista,
   flamethrower: buildFlamethrower,
+  cannon: buildCannon,
 };
 
 export function applyVehiclePose(v: Vehicle, pose: VehiclePose): void {
@@ -393,6 +487,7 @@ export function applyVehiclePose(v: Vehicle, pose: VehiclePose): void {
   v.weapon.pose(pose.stroke, wreck);
   if (v.weapon.load) v.weapon.load.visible = pose.loaded;
   if (v.weapon.winch) v.weapon.winch.rotation.x = (pose.winch ?? 0) * DEG;
+  v.weapon.smoke?.(pose.smoke ?? 0);
   const flame = v.weapon.flame;
   if (flame) {
     const scale = pose.flame?.scale ?? 0;

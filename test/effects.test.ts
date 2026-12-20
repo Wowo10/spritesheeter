@@ -41,6 +41,7 @@ describe('effects', () => {
       [4, true],
       [5, false],
       [1, true],
+      [1, true],
     ]);
   });
 

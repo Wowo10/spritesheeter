@@ -53,6 +53,7 @@ interface Shot {
   gone?: [number, number];
   winch?: Key<number>[];
   flame?: Key<number>[];
+  smoke?: Key<number>[];
   /** Nose-up kick of the frame. */
   kick: Key<number>[];
 }
@@ -84,6 +85,15 @@ const SHOTS: Record<Weapon, Shot> = {
     flame: [[0, 0.15], [0.2, 0.5], [0.32, 1], [0.65, 1], [0.85, 0.35], [1, 0.15]],
     kick: [[0, 0], [0.3, -1], [0.7, -1], [1, 0]],
   },
+  // a moment's pause for the fuse, a flash and a bang, the carriage kicks back, then it's
+  // rolled forward and reloaded from the pile
+  cannon: {
+    stroke: [[0, 0], [0.2, 0], [0.26, 1], [0.45, 1], [0.85, 0], [1, 0]],
+    gone: [0.45, 0.85],
+    flame: [[0, 0], [0.2, 0], [0.22, 1], [0.3, 0.5], [0.36, 0], [1, 0]],
+    smoke: [[0, 0], [0.22, 0], [0.26, 0.15], [0.98, 0.99], [1, 0]],
+    kick: [[0, 0], [0.2, 0], [0.25, 5], [0.38, -1.5], [0.5, 0.5], [0.6, 0], [1, 0]],
+  },
 };
 
 function attack(t: number, p: VehicleParams): VehiclePose {
@@ -95,6 +105,7 @@ function attack(t: number, p: VehicleParams): VehiclePose {
     loaded: t < from || t >= to,
     winch: shot.winch ? keys(t, shot.winch) : 0,
     flame: shot.flame ? { scale: keys(t, shot.flame), flicker: 2 * t } : pilot(p, t),
+    smoke: shot.smoke ? keys(t, shot.smoke) : 0,
     rock: [keys(t, shot.kick), 0, 0],
     flag: keys(t, [[0, 0], [0.3, 18], [0.6, -10], [1, 0]]),
   };

@@ -14,7 +14,6 @@ export const HELMETS = [
   'crown',
   'strawHat',
   'featherCap',
-  'plagueMask',
   'chefHat',
   // helmets
   'kettleHat',
@@ -31,7 +30,6 @@ export const HELMETS = [
   'wingedHelm',
   'skullHelm',
   'dragonHelm',
-  'orcHelm',
   // cloth and hats
   'turban',
   'fez',
@@ -43,7 +41,6 @@ export const HELMETS = [
   'sombrero',
   'conicalHat',
   'ushanka',
-  'beanie',
   'nightcap',
   'headband',
   'kerchief',
@@ -53,7 +50,6 @@ export const HELMETS = [
   // ceremonial
   'mitre',
   'nemes',
-  'laurel',
   'circlet',
   'tiara',
   'halo',
@@ -95,6 +91,7 @@ export const FACES = [
   'porcelainMask',
   'gasMask',
   'beakMask',
+  'plagueMask',
   'veil',
   'ninjaWrap',
   'bandages',
@@ -105,14 +102,10 @@ export const FACES = [
   'blush',
   'stitches',
   'cracks',
-  'cyclops',
   // extras
   'noseRing',
   'pipe',
   'cigar',
-  'straw',
-  'rose',
-  'lipRing',
   'gem',
   'glowVisor',
 ] as const;
@@ -121,11 +114,11 @@ export const FACES_OVER: readonly Face[] = ['eyepatch', 'thirdEye', 'glowVisor']
 /** In the hair colour; a full helm or a mask leaves only what hangs below the chin. */
 export const BEARDS = ['none', 'moustache', 'goatee', 'full', 'long', 'braided', 'forked', 'muttonChops', 'stubble', 'handlebar', 'fuManchu', 'chinstrap', 'pointed', 'mighty', 'beaded', 'tentacles'] as const;
 /** tusks: up from the lower jaw, orc-style; fangs: down from the upper lip. */
-export const TEETH = ['none', 'tusks', 'fangs', 'oneTusk', 'buckTeeth', 'sabreFangs', 'goldTooth'] as const;
+export const TEETH = ['none', 'tusks', 'fangs', 'oneTusk', 'sabreFangs'] as const;
 /** plain: none sticking out; pointed: short points; long: big ears out to the sides. */
-export const EAR_STYLES = ['plain', 'pointed', 'long', 'elf', 'bat', 'cat', 'droopy', 'torn'] as const;
-/** On the head, through most headgear: curling ram's horns, a demon's, an imp's nubs, a unicorn's, antlers, an insect's feelers. */
-export const UNIT_HORNS = ['none', 'ram', 'demon', 'imp', 'unicorn', 'antlers', 'antennae'] as const;
+export const EAR_STYLES = ['plain', 'pointed', 'long', 'elf', 'droopy'] as const;
+/** On the head, through most headgear: curling ram's horns, a demon's, a unicorn's, antlers, an insect's feelers. */
+export const UNIT_HORNS = ['none', 'ram', 'demon', 'unicorn', 'antlers', 'antennae'] as const;
 export const ARMORS = ['none', 'leather', 'chain', 'plate', 'robe', 'scale', 'brigandine', 'hide', 'gambeson', 'samurai', 'ornate', 'rags', 'habit', 'bone'] as const;
 const FIRST_ARMORS = ARMORS.slice(0, 5);
 export const CAPES = ['none', 'long', 'broad'] as const;
@@ -137,28 +130,23 @@ export const HAIR_STYLES = [
   'bald',
   // tied
   'ponytail',
-  'highPonytail',
   'topknot',
   'chonmage',
   'bun',
   'twinBuns',
-  'twinBraids',
   'braid',
   'pigtails',
   'templeBraids',
   // loose
   'spiky',
   'wildMane',
-  'curtains',
   'bob',
   'pompadour',
-  'dreadlocks',
   'cornrows',
   'fringe',
   'sideShave',
   // shaved
   'tonsure',
-  'scalpLock',
   // magic
   'flaming',
   'smoking',
@@ -168,7 +156,7 @@ export const HAIR_STYLES = [
 ] as const;
 const FIRST_HAIR_STYLES = HAIR_STYLES.slice(0, 5);
 /** Worn on the back. A quiver is also put on anyone holding a bow or crossbow. */
-export const BACK_ITEMS = ['none', 'quiver', 'backpack', 'bedroll', 'backSword', 'backShield', 'firewood', 'sack', 'tank', 'sashimono', 'cross'] as const;
+export const BACK_ITEMS = ['none', 'quiver', 'backpack', 'bedroll', 'backSword', 'backShield', 'firewood', 'sack', 'tank', 'sashimono'] as const;
 /** From the shoulder blades: feathered, leathery, an insect's or a fairy's. They don't flap. */
 export const UNIT_WINGS = ['none', 'angel', 'bat', 'insect', 'fairy'] as const;
 export const SHOULDERS = ['none', 'pauldrons', 'spikedPauldrons', 'furMantle', 'skulls', 'epaulettes', 'parrot'] as const;
@@ -660,7 +648,7 @@ export const PRESETS: Record<string, UnitParams> = {
   executioner: { ...BASE, bulk: 1.35, shoulderWidth: 1.12, armThickness: 1.15, helmet: 'executionerCap', armor: 'leather', rightHand: 'greataxe', leftHand: 'none' },
   assassin: { ...BASE, bulk: 0.85, face: 'bandit', helmet: 'hood', armor: 'leather', rightHand: 'dagger', leftHand: 'dagger', cape: 'long' },
   king: { ...BASE, bulk: 1.15, beard: 'full', helmet: 'crown', armor: 'robe', rightHand: 'none', leftHand: 'none', metal: 'gold', cape: 'broad' },
-  plagueDoctor: { ...BASE, bulk: 0.9, helmet: 'plagueMask', armor: 'robe', rightHand: 'staff', leftHand: 'lantern', cloth: 'dark', capeColor: 'team', cape: 'long', magic: 'venom' },
+  plagueDoctor: { ...BASE, bulk: 0.9, face: 'plagueMask', helmet: 'tricorn', armor: 'robe', rightHand: 'staff', leftHand: 'lantern', cloth: 'dark', capeColor: 'team', cape: 'long', magic: 'venom' },
   cook: { ...BASE, beard: 'moustache', bulk: 1.3, helmet: 'chefHat', armor: 'none', rightHand: 'cleaver', leftHand: 'fryingPan' },
   fisherman: { ...BASE, beard: 'full', bulk: 0.95, helmet: 'strawHat', armor: 'none', rightHand: 'fishingRod', leftHand: 'none' },
   skeleton: { ...BASE, bulk: 0.9, helmet: 'none', hairStyle: 'bald', armor: 'none', rightHand: 'sword', leftHand: 'buckler', skin: 'bone', metal: 'rust', body: 'skeleton', glowEyes: true, magic: 'venom' },
@@ -707,7 +695,7 @@ const LATER_ARMORS = ARMORS.filter((a) => !FIRST_ARMORS.includes(a));
 const LATER_HAIR_STYLES = HAIR_STYLES.filter((h) => !FIRST_HAIR_STYLES.includes(h) && !['flaming', 'smoking', 'floating', 'crystal', 'snakes'].includes(h));
 const LATER_BEARDS = BEARDS.filter((b) => b !== 'none' && !FIRST_BEARDS.includes(b) && b !== 'tentacles');
 /** Masks and marks that suit anyone; the rest are kept for special units. */
-const LATER_FACES: Face[] = ['dominoMask', 'tattoos', 'freckles', 'noseRing', 'pipe', 'cigar', 'straw', 'veil', 'ninjaWrap', 'lipRing'];
+const LATER_FACES: Face[] = ['dominoMask', 'tattoos', 'freckles', 'noseRing', 'pipe', 'cigar', 'veil', 'ninjaWrap'];
 /** Faces added after the eyepatch; the blindfold and third eye are kept for special units. */
 const RANDOM_FACES: Face[] = ['monocle', 'spectacles', 'goggles', 'bandit', 'scar', 'warPaint', 'earrings'];
 

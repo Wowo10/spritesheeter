@@ -110,7 +110,7 @@ describe('face', () => {
   });
 
   it('a full helm or mask hides the rest', () => {
-    for (const helmet of ['full', 'plagueMask'] as const) {
+    for (const helmet of ['full', 'bascinet'] as const) {
       for (const face of faces.filter((f) => !FACES_OVER.includes(f))) {
         expect(count({ helmet, face }), `${face} ${helmet}`).toBe(count({ helmet, face: 'none' }));
       }
@@ -150,7 +150,7 @@ describe('facial features', () => {
   });
 
   it('a full helm or mask hides the face, but a beard still hangs out below it', () => {
-    for (const helmet of ['full', 'plagueMask'] as const) {
+    for (const helmet of ['full', 'bascinet'] as const) {
       expect(count({ helmet, beard: 'moustache' }), helmet).toBe(count({ helmet }));
       expect(count({ helmet, teeth: 'tusks' }), helmet).toBe(count({ helmet }));
       expect(count({ helmet, beard: 'long' }), helmet).toBeGreaterThan(count({ helmet }));
@@ -217,11 +217,6 @@ describe('the second wardrobe', () => {
 
   it('a closed helm hides the horns', () => {
     expect(meshes({ helmet: 'full', horns: 'demon' })).toBe(meshes({ helmet: 'full' }));
-  });
-
-  it('cat ears only stand on an open head', () => {
-    expect(meshes({ helmet: 'none', ears: 'cat' })).toBeGreaterThan(meshes({ helmet: 'none' }));
-    expect(meshes({ helmet: 'cap', ears: 'cat' })).toBe(meshes({ helmet: 'cap' }));
   });
 
   it('a bow brings one quiver, not two', () => {

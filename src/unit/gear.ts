@@ -1,4 +1,4 @@
-import { Euler, Group, Object3D, SphereGeometry, TorusGeometry, Vector3, type Mesh } from 'three';
+import { CylinderGeometry, Euler, ExtrudeGeometry, Group, Object3D, Shape, SphereGeometry, TorusGeometry, Vector3, type Mesh } from 'three';
 import { markSoft } from '../render/decay';
 import type { RampName } from '../render/palette';
 import type { BodyDims, Face, HairStyle, Helmet, UnitParams } from './params';
@@ -11,13 +11,11 @@ const SIDES = [1, -1] as const;
 // --- what headgear covers ----------------------------------------------------
 
 /** Headgear that covers the whole face, leaving only what hangs below the chin. */
-export const FACE_COVERING: readonly Helmet[] = ['full', 'plagueMask', 'bascinet', 'greatHelm', 'sallet', 'barbute', 'spartan', 'gladiator', 'dragonHelm', 'executionerHood'];
+export const FACE_COVERING: readonly Helmet[] = ['full', 'bascinet', 'greatHelm', 'sallet', 'barbute', 'spartan', 'gladiator', 'dragonHelm', 'executionerHood'];
 /** Headgear the ears would poke through, besides those covering the face. */
 export const EAR_COVERING: readonly Helmet[] = ['hood', 'turban', 'ushanka', 'kerchief', 'wimple', 'nemes', 'wolfPelt', 'bearHood', 'lionHood'];
-/** Headgear that leaves the top of the head bare, so cat ears show. */
-export const OPEN_TOP: readonly Helmet[] = ['none', 'crown', 'circlet', 'tiara', 'laurel', 'halo', 'headband', 'flowerCrown', 'cowl'];
 /** Faces that hide the mouth, as a bandit's cloth does. */
-export const MOUTH_COVERING: readonly Face[] = ['bandit', 'skullMask', 'tribalMask', 'oniMask', 'porcelainMask', 'gasMask', 'beakMask', 'veil', 'ninjaWrap', 'bandages'];
+export const MOUTH_COVERING: readonly Face[] = ['bandit', 'skullMask', 'tribalMask', 'oniMask', 'porcelainMask', 'gasMask', 'beakMask', 'plagueMask', 'veil', 'ninjaWrap', 'bandages'];
 
 /** How far the brow of the newer headgear stands out in front of the head, as a fraction of its size. */
 export function newBrow(h: Helmet): number | undefined {
@@ -25,7 +23,6 @@ export function newBrow(h: Helmet): number | undefined {
     case 'kettleHat':
     case 'centurion':
     case 'wingedHelm':
-    case 'orcHelm':
     case 'pot':
       return HELM_RADIUS;
     case 'bascinet':
@@ -70,8 +67,8 @@ export function buildMoreHelmet(b: PartBuilder, head: Object3D, kind: Helmet, fi
       break;
     case 'bascinet':
       // a pointed skull, mail over the neck and a pig-snout visor
-      b.taper(head, m, s * 0.15, s * 0.76, s * 0.75, [0, cy + s * 0.85, 0]);
-      b.box(head, m, [s * 1.12, s * 1.0, s * 1.12], [0, cy, 0]);
+      b.taper(head, m, s * 0.15, s * 0.82, s * 0.75, [0, cy + s * 0.95, 0]);
+      b.box(head, m, [s * 1.12, s * 1.12, s * 1.12], [0, cy + s * 0.06, 0]);
       b.box(head, m, [s * 1.2, s * 0.35, s * 1.2], [0, cy - s * 0.55, 0]);
       b.cone(head, m, s * 0.36, s * 0.55, [0, cy - s * 0.02, s * 0.75], [90, 0, 0]);
       for (const side of SIDES) b.box(head, 'dark', [s * 0.28, s * 0.07, s * 0.04], [side * s * 0.3, cy + s * 0.15, s * 0.58]);
@@ -80,7 +77,6 @@ export function buildMoreHelmet(b: PartBuilder, head: Object3D, kind: Helmet, fi
       b.cylinder(head, m, s * 0.76, s * 1.2, [0, cy + s * 0.05, 0], undefined, 8);
       b.box(head, 'dark', [s * 0.95, s * 0.1, s * 0.04], [0, cy + s * 0.1, s * 0.75]);
       b.box(head, 'dark', [s * 0.1, s * 0.45, s * 0.04], [0, cy - s * 0.18, s * 0.75]);
-      b.box(head, p.cloth, [s * 1.0, s * 0.1, s * 1.0], [0, cy + s * 0.66, 0]); // the crest's wreath
       break;
     case 'sallet':
       b.cylinder(head, m, s * HELM_RADIUS, s * 0.6, [0, cy + s * 0.25, 0]);
@@ -160,12 +156,6 @@ export function buildMoreHelmet(b: PartBuilder, head: Object3D, kind: Helmet, fi
       for (const side of SIDES) b.cone(head, 'bone', s * 0.13, s * 0.75, [side * s * 0.4, cy + s * 0.72, -s * 0.35], [-60, 0, -side * 20]);
       b.box(head, m, [s * 0.1, s * 0.3, s * 1.0], [0, cy + s * 0.68, -s * 0.05]);
       break;
-    case 'orcHelm':
-      buildOpenHelm(b, head, fit, p);
-      for (const z of [0.3, 0, -0.3]) b.cone(head, m, s * 0.1, s * 0.4, [0, cy + s * 0.82, z * s]);
-      for (const side of SIDES) b.cone(head, m, s * 0.08, s * 0.3, [side * s * 0.78, cy + s * 0.35, 0], [0, 0, -side * 80]);
-      hair(true);
-      break;
 
     // cloth and hats
     case 'turban':
@@ -176,8 +166,9 @@ export function buildMoreHelmet(b: PartBuilder, head: Object3D, kind: Helmet, fi
       hair(true);
       break;
     case 'fez':
-      b.taper(head, 'red', s * 0.4, s * 0.5, s * 0.5, [0, cy + s * 0.75, 0]);
-      b.box(head, 'dark', [s * 0.05, s * 0.4, s * 0.05], [s * 0.3, cy + s * 0.75, -s * 0.2], [0, 0, 20]); // tassel
+      // eight-sided and wide at the base, so no corner of the head pokes out of it
+      b.mesh(head, new CylinderGeometry(s * 0.5, s * 0.78, s * 0.6, 8), 'red', [0, cy + s * 0.78, 0]);
+      b.box(head, 'dark', [s * 0.05, s * 0.4, s * 0.05], [s * 0.34, cy + s * 0.8, -s * 0.2], [0, 0, 20]); // tassel
       hair(true);
       break;
     case 'jester': {
@@ -196,30 +187,32 @@ export function buildMoreHelmet(b: PartBuilder, head: Object3D, kind: Helmet, fi
       break;
     }
     case 'beret': {
-      const top = b.mesh(head, new SphereGeometry(s * 0.72, 8, 6), p.cloth, [s * 0.1, cy + s * 0.5, -s * 0.04]);
-      top.scale.y = 0.35;
+      b.cylinder(head, p.cloth, s * 0.84, s * 0.26, [s * 0.06, cy + s * 0.55, 0]); // the band round the head
+      const top = b.mesh(head, new SphereGeometry(s * 0.84, 8, 6), p.cloth, [s * 0.1, cy + s * 0.64, -s * 0.04]);
+      top.scale.y = 0.3;
       top.rotation.z = -10 * DEG;
-      b.box(head, p.cloth, [s * 0.06, s * 0.1, s * 0.06], [s * 0.1, cy + s * 0.78, 0]);
+      b.box(head, p.cloth, [s * 0.06, s * 0.1, s * 0.06], [s * 0.1, cy + s * 0.92, 0]);
       hair(true);
       break;
     }
     case 'topHat':
-      b.cylinder(head, 'dark', s * 0.85, s * 0.05, [0, cy + s * 0.44, 0], undefined, 10);
-      b.cylinder(head, 'dark', s * 0.6, s * 0.95, [0, cy + s * 0.92, 0]);
-      b.cylinder(head, p.cloth, s * 0.62, s * 0.14, [0, cy + s * 0.55, 0]);
+      b.cylinder(head, 'dark', s * 0.95, s * 0.06, [0, cy + s * 0.5, 0], undefined, 10);
+      b.cylinder(head, 'dark', s * 0.76, s * 1.0, [0, cy + s * 0.95, 0]);
+      b.cylinder(head, p.cloth, s * 0.78, s * 0.14, [0, cy + s * 0.62, 0]);
       hair(true);
       break;
     case 'bowler':
-      b.cylinder(head, 'dark', s * 0.82, s * 0.05, [0, cy + s * 0.42, 0], undefined, 10);
-      b.dome(head, 'dark', s * 0.64, [0, cy + s * 0.42, 0]).scale.y = 0.95;
-      b.cylinder(head, 'leather', s * 0.65, s * 0.1, [0, cy + s * 0.5, 0]);
+      b.cylinder(head, 'dark', s * 0.95, s * 0.06, [0, cy + s * 0.5, 0], undefined, 10);
+      b.cylinder(head, 'dark', s * 0.78, s * 0.2, [0, cy + s * 0.52, 0]);
+      b.dome(head, 'dark', s * 0.8, [0, cy + s * 0.55, 0]).scale.y = 0.85;
+      b.cylinder(head, 'leather', s * 0.8, s * 0.1, [0, cy + s * 0.6, 0]);
       hair(true);
       break;
     case 'cowboy':
-      b.cylinder(head, 'leather', s * 1.15, s * 0.05, [0, cy + s * 0.42, 0], undefined, 10).scale.x = 0.85;
-      for (const side of SIDES) b.box(head, 'leather', [s * 0.05, s * 0.25, s * 1.4], [side * s * 0.98, cy + s * 0.52, 0], [0, 0, side * 30]); // curled sides
-      b.taper(head, 'leather', s * 0.5, s * 0.62, s * 0.5, [0, cy + s * 0.68, 0]);
-      b.cylinder(head, 'dark', s * 0.63, s * 0.1, [0, cy + s * 0.5, 0]);
+      b.cylinder(head, 'leather', s * 1.15, s * 0.05, [0, cy + s * 0.5, 0], undefined, 10).scale.x = 0.85;
+      for (const side of SIDES) b.box(head, 'leather', [s * 0.05, s * 0.25, s * 1.4], [side * s * 0.98, cy + s * 0.6, 0], [0, 0, side * 30]); // curled sides
+      b.mesh(head, new CylinderGeometry(s * 0.6, s * 0.78, s * 0.55, 8), 'leather', [0, cy + s * 0.78, 0]);
+      b.cylinder(head, 'dark', s * 0.79, s * 0.1, [0, cy + s * 0.6, 0]);
       hair(true);
       break;
     case 'sombrero':
@@ -240,16 +233,11 @@ export function buildMoreHelmet(b: PartBuilder, head: Object3D, kind: Helmet, fi
       b.box(head, 'fur', [s * 1.12, s * 0.3, s * 0.14], [0, cy + s * 0.48, s * 0.65], [-15, 0, 0]);
       hair(true);
       break;
-    case 'beanie':
-      b.cylinder(head, p.cloth, s * 0.74, s * 0.22, [0, cy + s * 0.3, 0]);
-      b.dome(head, p.cloth, s * 0.72, [0, cy + s * 0.4, 0]);
-      b.mesh(head, new SphereGeometry(s * 0.17, 6, 4), 'bone', [0, cy + s * 1.12, 0]);
-      hair(true);
-      break;
     case 'nightcap':
-      b.dome(head, p.cloth, s * 0.74, [0, cy + s * 0.32, 0]).scale.y = 0.8;
-      b.cone(head, p.cloth, s * 0.3, s * 0.85, [s * 0.4, cy + s * 0.75, -s * 0.1], [0, 0, -70]);
-      b.mesh(head, new SphereGeometry(s * 0.15, 6, 4), 'bone', [s * 0.82, cy + s * 0.5, -s * 0.1]);
+      b.cylinder(head, p.cloth, s * 0.78, s * 0.3, [0, cy + s * 0.38, 0]);
+      b.dome(head, p.cloth, s * 0.8, [0, cy + s * 0.5, 0]).scale.y = 0.8;
+      b.cone(head, p.cloth, s * 0.3, s * 0.85, [s * 0.45, cy + s * 0.95, -s * 0.1], [0, 0, -70]);
+      b.mesh(head, new SphereGeometry(s * 0.15, 6, 4), 'bone', [s * 0.87, cy + s * 0.7, -s * 0.1]);
       hair(true);
       break;
     case 'headband':
@@ -291,10 +279,10 @@ export function buildMoreHelmet(b: PartBuilder, head: Object3D, kind: Helmet, fi
 
     // ceremonial
     case 'mitre': {
-      const t = b.taper(head, 'bone', s * 0.22, s * 0.62, s * 1.05, [0, cy + s * 0.95, 0]);
+      b.box(head, 'gold', [s * 1.12, s * 0.24, s * 1.12], [0, cy + s * 0.5, 0]); // the band, round the whole head
+      const t = b.taper(head, 'bone', s * 0.22, s * 0.62, s * 0.95, [0, cy + s * 1.09, 0]);
       t.scale.z = 0.7;
-      b.box(head, 'gold', [s * 0.1, s * 0.95, s * 0.5], [0, cy + s * 0.92, 0]);
-      b.cylinder(head, 'gold', s * 0.64, s * 0.12, [0, cy + s * 0.48, 0]).scale.z = 0.75;
+      b.box(head, 'gold', [s * 0.1, s * 0.85, s * 0.5], [0, cy + s * 1.07, 0]);
       hair(true);
       break;
     }
@@ -305,20 +293,15 @@ export function buildMoreHelmet(b: PartBuilder, head: Object3D, kind: Helmet, fi
       b.box(head, 'yellow', [s * 0.6, s * 0.75, s * 0.2], [0, cy - s * 0.25, -s * 0.62]);
       b.cone(head, 'gold', s * 0.08, s * 0.25, [0, cy + s * 0.6, s * 0.62]); // the cobra
       break;
-    case 'laurel':
-      ring('green', s * 0.62, s * 0.07, cy + s * 0.3);
-      for (const side of SIDES) for (const z of [0.3, -0.1, -0.45]) b.box(head, 'green', [s * 0.08, s * 0.18, s * 0.12], [side * s * 0.62, cy + s * 0.38, z * s], [0, 0, side * 30]);
-      hair(false);
-      break;
     case 'circlet':
-      ring('gold', s * 0.62, s * 0.05, cy + s * 0.22);
-      b.box(head, p.magic, [s * 0.12, s * 0.12, s * 0.05], [0, cy + s * 0.22, s * 0.66], [0, 0, 45]);
+      b.box(head, 'gold', [s * 1.08, s * 0.12, s * 1.08], [0, cy + s * 0.3, 0]);
+      b.box(head, p.magic, [s * 0.14, s * 0.14, s * 0.05], [0, cy + s * 0.3, s * 0.56], [0, 0, 45]);
       hair(false);
       break;
     case 'tiara':
-      ring('silver', s * 0.62, s * 0.05, cy + s * 0.3);
-      b.cone(head, 'silver', s * 0.2, s * 0.35, [0, cy + s * 0.48, s * 0.55]);
-      b.box(head, 'blue', [s * 0.1, s * 0.1, s * 0.05], [0, cy + s * 0.42, s * 0.68], [0, 0, 45]);
+      b.box(head, 'silver', [s * 1.08, s * 0.14, s * 1.08], [0, cy + s * 0.32, 0]);
+      b.cone(head, 'silver', s * 0.2, s * 0.35, [0, cy + s * 0.55, s * 0.5]);
+      b.box(head, 'blue', [s * 0.1, s * 0.1, s * 0.05], [0, cy + s * 0.34, s * 0.56], [0, 0, 45]);
       hair(false);
       break;
     case 'halo':
@@ -340,12 +323,10 @@ export function buildMoreHelmet(b: PartBuilder, head: Object3D, kind: Helmet, fi
       hair(false);
       break;
     case 'flowerCrown': {
-      ring('green', s * 0.6, s * 0.06, cy + s * 0.3);
-      const petals: RampName[] = ['yellow', 'red', 'bone', 'purple', 'yellow', 'red'];
-      petals.forEach((ramp, i) => {
-        const a = (i / petals.length) * Math.PI * 2;
-        b.box(head, ramp, [s * 0.16, s * 0.14, s * 0.16], [Math.sin(a) * s * 0.62, cy + s * 0.36, Math.cos(a) * s * 0.62], [0, 45, 0]);
-      });
+      b.box(head, 'green', [s * 1.08, s * 0.12, s * 1.08], [0, cy + s * 0.3, 0]);
+      // blooms at the corners and the middle of each side
+      const blooms: [number, number, RampName][] = [[0, 1, 'yellow'], [1, 1, 'red'], [1, 0, 'bone'], [1, -1, 'purple'], [0, -1, 'yellow'], [-1, -1, 'red'], [-1, 0, 'bone'], [-1, 1, 'purple']];
+      for (const [x, z, ramp] of blooms) b.box(head, ramp, [s * 0.18, s * 0.16, s * 0.18], [x * s * 0.54, cy + s * 0.38, z * s * 0.54], [0, 45, 0]);
       hair(false);
       break;
     }
@@ -408,16 +389,11 @@ export function buildMoreHair(b: PartBuilder, head: Object3D, style: HairStyle, 
   const back = () => soft([s * 1.04, s * 0.7, s * 0.3], [0, cy + s * 0.1, -s * 0.4]);
   const ball = (r: number, pos: V3, ramp2: RampName = ramp) => markSoft(b.mesh(head, new SphereGeometry(r, 6, 4), ramp2, pos));
   const lock = (r: number, length: number, pos: V3, rot: V3 = [0, 0, 0], ramp2: RampName = ramp) => markSoft(b.taper(head, ramp2, r, r * 0.6, length, pos, rot));
-  if (!helmeted && !['chonmage', 'tonsure', 'scalpLock', 'wildMane', 'cornrows', 'sideShave', 'bob', 'flaming', 'snakes'].includes(style)) top();
+  if (!helmeted && !['chonmage', 'tonsure', 'wildMane', 'cornrows', 'sideShave', 'bob', 'flaming', 'snakes'].includes(style)) top();
   switch (style) {
     case 'ponytail':
       back();
       lock(s * 0.13, s * 0.7, [0, cy - s * 0.2, -s * 0.62], [-15, 0, 0]);
-      break;
-    case 'highPonytail':
-      back();
-      soft([s * 0.25, s * 0.2, s * 0.25], [0, cy + s * 0.5, -s * 0.5]);
-      lock(s * 0.14, s * 0.9, [0, cy + s * 0.05, -s * 0.72], [-25, 0, 0]);
       break;
     case 'topknot':
       back();
@@ -433,14 +409,7 @@ export function buildMoreHair(b: PartBuilder, head: Object3D, style: HairStyle, 
       break;
     case 'twinBuns':
       back();
-      if (!helmeted) for (const side of SIDES) ball(s * 0.2, [side * s * 0.42, cy + s * 0.55, -s * 0.1]);
-      break;
-    case 'twinBraids':
-      back();
-      for (const side of SIDES) {
-        soft([s * 0.15, s * 0.95, s * 0.15], [side * s * 0.42, cy - s * 0.55, -s * 0.05]);
-        soft([s * 0.18, s * 0.08, s * 0.18], [side * s * 0.42, cy - s * 0.95, -s * 0.05], undefined, 'leather');
-      }
+      if (!helmeted) for (const side of SIDES) ball(s * 0.32, [side * s * 0.5, cy + s * 0.62, -s * 0.1]);
       break;
     case 'braid':
       back();
@@ -467,28 +436,18 @@ export function buildMoreHair(b: PartBuilder, head: Object3D, style: HairStyle, 
       soft([s * 1.4, s * 1.4, s * 0.4], [0, cy - s * 0.15, -s * 0.45]);
       for (const side of SIDES) soft([s * 0.2, s * 1.1, s * 0.6], [side * s * 0.62, cy - s * 0.1, -s * 0.12]);
       break;
-    case 'curtains':
-      back();
-      for (const side of SIDES) soft([s * 0.15, s * 0.85, s * 0.5], [side * s * 0.56, cy - s * 0.1, s * 0.05]);
-      break;
     case 'bob':
-      soft([s * 1.18, s * (helmeted ? 0.6 : 0.95), s * 1.12], [0, cy + s * (helmeted ? -0.1 : 0.05), -s * 0.08]);
-      if (!helmeted) soft([s * 1.0, s * 0.18, s * 0.1], [0, cy + s * 0.34, s * 0.5]);
+      // a full mop round the head down past the jaw, its front kept just behind the face
+      soft([s * 1.36, s * (helmeted ? 0.75 : 1.2), s * 1.3], [0, cy + s * (helmeted ? -0.22 : 0), -s * 0.17]);
+      if (!helmeted) soft([s * 1.1, s * 0.2, s * 0.1], [0, cy + s * 0.38, s * 0.5]);
       break;
     case 'pompadour':
       back();
       if (!helmeted) soft([s * 0.9, s * 0.38, s * 0.6], [0, cy + s * 0.68, s * 0.25], [15, 0, 0]);
       break;
-    case 'dreadlocks':
-      back();
-      for (let i = 0; i < 8; i++) {
-        const a = (-110 + (220 * i) / 7) * DEG;
-        soft([s * 0.13, s * 1.0, s * 0.13], [Math.sin(a) * s * 0.58, cy - s * 0.3, -Math.cos(a) * s * 0.5]);
-      }
-      break;
     case 'cornrows':
       if (!helmeted) for (const x of [-0.33, -0.11, 0.11, 0.33]) soft([s * 0.15, s * 0.12, s * 1.08], [x * s, cy + s * 0.55, -s * 0.02]);
-      soft([s * 1.0, s * 0.3, s * 0.2], [0, cy + s * 0.2, -s * 0.5]);
+      soft([s * 1.06, s * 1.05, s * 0.12], [0, cy, -s * 0.53]); // the back of the head, top to nape
       break;
     case 'fringe':
       back();
@@ -503,10 +462,6 @@ export function buildMoreHair(b: PartBuilder, head: Object3D, style: HairStyle, 
       if (!helmeted) soft([s * 1.08, s * 0.2, s * 0.12], [0, cy + s * 0.32, s * 0.5]);
       soft([s * 1.08, s * 0.45, s * 0.12], [0, cy + s * 0.2, -s * 0.5]);
       for (const side of SIDES) soft([s * 0.12, s * 0.4, s * 1.08], [side * s * 0.5, cy + s * 0.22, 0]);
-      break;
-    case 'scalpLock':
-      if (!helmeted) soft([s * 0.22, s * 0.2, s * 0.3], [0, cy + s * 0.55, -s * 0.2]);
-      lock(s * 0.09, s * 1.0, [0, cy - s * 0.05, -s * 0.62], [-10, 0, 0]);
       break;
     case 'flaming':
       // fire in place of hair: it glows, and is gone when it dies
@@ -609,8 +564,17 @@ export function buildMoreFace(b: PartBuilder, head: Object3D, fit: HeadFit, p: U
       for (const x of [-0.3, -0.1, 0.1, 0.3]) b.box(head, 'gold', [s * 0.08, s * 0.08, 0.02], [x * s, cy - s * 0.04, front + s * 0.05]);
       break;
     case 'ninjaWrap':
-      b.box(head, p.cloth, [s * 1.08, s * 0.5, s * 1.08], [0, cy - s * 0.3, 0]);
-      b.box(head, p.cloth, [s * 1.08, s * 0.36, s * 1.08], [0, cy + s * 0.38, 0]);
+      // the lower face and the whole crown wrapped, only a slit for the eyes, a knot and ends at the back
+      b.box(head, p.cloth, [s * 1.12, s * 0.56, s * 1.12], [0, cy - s * 0.27, 0]);
+      b.box(head, p.cloth, [s * 1.12, s * 0.4, s * 1.12], [0, cy + s * 0.4, 0]);
+      b.box(head, p.cloth, [s * 0.22, s * 0.2, s * 0.16], [0, cy + s * 0.38, -s * 0.64]);
+      for (const side of SIDES) b.box(head, p.cloth, [s * 0.13, s * 0.45, s * 0.05], [side * s * 0.09, cy + s * 0.1, -s * 0.68], [0, 0, side * 15]);
+      break;
+    case 'plagueMask':
+      // a pale mask with dark round goggles and a long curved beak
+      plate('bone', [s * 1.04, s * 0.8, s * 0.1], cy - s * 0.05);
+      for (const side of SIDES) b.box(head, 'dark', [s * 0.24, s * 0.2, s * 0.06], [side * eyeX, eyeY + s * 0.03, front + s * 0.12]);
+      b.cone(head, 'bone', s * 0.2, s * 0.7, [0, cy - s * 0.27, s * 0.88], [110, 0, 0]);
       break;
     case 'bandages':
       for (const [y, roll] of [[0.35, 8], [0.18, -6], [-0.15, 5], [-0.32, -8]]) b.box(head, 'bone', [s * 1.06, s * 0.13, s * 1.06], [0, cy + y * s, 0], [0, 0, roll]);
@@ -642,30 +606,19 @@ export function buildMoreFace(b: PartBuilder, head: Object3D, fit: HeadFit, p: U
         b.box(head, p.glowEyes ? p.magic : 'dark', [s * 0.04, s * h, 0.02], [x * s, cy + y * s, front + 0.01], [0, 0, r]);
       }
       break;
-    case 'cyclops':
-      b.box(head, 'bone', [s * 0.42, s * 0.3, 0.02], [0, eyeY + s * 0.04, front + 0.01]);
-      b.box(head, eyes, [s * 0.16, s * 0.18, 0.02], [0, eyeY + s * 0.04, front + 0.02]);
-      break;
     case 'noseRing':
       ring('gold', s * 0.08, [0, cy - s * 0.18, front + s * 0.05]);
       break;
     case 'pipe':
-      b.box(head, 'wood', [s * 0.05, s * 0.05, s * 0.35], [s * 0.12, cy - s * 0.32, front + s * 0.15], [10, 0, 0]);
-      b.cylinder(head, 'wood', s * 0.08, s * 0.16, [s * 0.12, cy - s * 0.3, front + s * 0.32]);
+      // a long stem sloping down from the mouth, the bowl upright at its end
+      b.box(head, 'wood', [s * 0.08, s * 0.08, s * 0.5], [s * 0.12, cy - s * 0.37, front + s * 0.2], [25, 0, 0]);
+      b.cylinder(head, 'wood', s * 0.13, s * 0.26, [s * 0.12, cy - s * 0.37, front + s * 0.4]);
+      b.cylinder(head, 'dark', s * 0.09, s * 0.03, [s * 0.12, cy - s * 0.24, front + s * 0.4]);
       break;
     case 'cigar':
-      b.box(head, 'leather', [s * 0.07, s * 0.07, s * 0.32], [-s * 0.12, cy - s * 0.32, front + s * 0.14]);
-      b.box(head, 'fire', [s * 0.08, s * 0.08, s * 0.05], [-s * 0.12, cy - s * 0.32, front + s * 0.31]);
-      break;
-    case 'straw':
-      b.box(head, 'tawny', [s * 0.03, s * 0.03, s * 0.45], [s * 0.1, cy - s * 0.3, front + s * 0.2], [-10, 20, 0]);
-      break;
-    case 'rose':
-      b.box(head, 'green', [s * 0.4, s * 0.03, s * 0.03], [0, cy - s * 0.3, front + s * 0.04]);
-      b.mesh(head, new SphereGeometry(s * 0.1, 6, 4), 'red', [s * 0.24, cy - s * 0.28, front + s * 0.05]);
-      break;
-    case 'lipRing':
-      ring('gold', s * 0.06, [s * 0.12, cy - s * 0.36, front + s * 0.03]);
+      // jutting up and out from the corner of the mouth, the lit end at the tip
+      b.box(head, 'leather', [s * 0.1, s * 0.1, s * 0.5], [-s * 0.12, cy - s * 0.22, front + s * 0.22], [-20, 0, 0]);
+      b.box(head, 'fire', [s * 0.11, s * 0.11, s * 0.07], [-s * 0.12, cy - s * 0.12, front + s * 0.45], [-20, 0, 0]);
       break;
     case 'gem':
       b.box(head, 'red', [s * 0.15, s * 0.15, 0.03], [0, cy + s * 0.22, front + 0.015], [0, 0, 45]);
@@ -685,17 +638,8 @@ export function buildMoreEars(fit: HeadFit, p: UnitParams, spike: (ramp: RampNam
       case 'elf':
         ear = spike(p.skin, s * 0.14, s * 0.75, [side * s * 0.42, cy + s * 0.05, -s * 0.05], [-15, 0, -side * 40]);
         break;
-      case 'bat':
-        ear = spike(p.skin, s * 0.28, s * 0.6, [side * s * 0.38, cy + s * 0.28, 0], [0, 0, -side * 30]);
-        break;
-      case 'cat':
-        if (OPEN_TOP.includes(p.helmet)) ear = spike(p.hair, s * 0.18, s * 0.35, [side * s * 0.3, cy + s * 0.48, 0], [0, 0, -side * 12]);
-        break;
       case 'droopy':
         ear = spike(p.skin, s * 0.17, s * 0.6, [side * s * 0.45, cy, 0], [0, 0, -side * 120]);
-        break;
-      case 'torn':
-        ear = spike(p.skin, s * 0.16, s * (side > 0 ? 0.55 : 0.28), [side * s * 0.42, cy, -s * 0.05], [-20, 0, -side * 60]);
         break;
     }
     if (ear) markSoft(ear).scale.z = 0.5;
@@ -714,11 +658,8 @@ export function buildHorns(b: PartBuilder, head: Object3D, fit: HeadFit, p: Unit
     case 'demon':
       for (const side of SIDES) b.cone(head, 'dark', s * 0.13, s * 0.6, [side * s * 0.32, cy + s * 0.75, s * 0.05], [-20, 0, -side * 25]);
       break;
-    case 'imp':
-      for (const side of SIDES) b.cone(head, 'bone', s * 0.09, s * 0.24, [side * s * 0.25, cy + s * 0.6, s * 0.15]);
-      break;
     case 'unicorn':
-      b.cone(head, 'gold', s * 0.09, s * 0.65, [0, cy + s * 0.6, s * 0.55], [40, 0, 0]);
+      b.cone(head, 'gold', s * 0.15, s * 1.05, [0, cy + s * 0.78, s * 0.78], [40, 0, 0]);
       break;
     case 'antlers':
       buildAntlers(b, head, s, cy + s * 0.35, 'bone');
@@ -795,10 +736,6 @@ export function buildGear(b: PartBuilder, j: GearJoints, p: UnitParams, d: BodyD
     case 'sashimono':
       b.box(sp, 'wood', [0.03, 1.0, 0.03], [-W * 0.2, T + 0.2, backZ - 0.07]);
       b.box(sp, p.cloth, [0.3, 0.55, 0.02], [-W * 0.2 - 0.16, T + 0.38, backZ - 0.07]);
-      break;
-    case 'cross':
-      b.box(sp, 'wood', [0.08, 0.95, 0.06], [0, T * 0.6, backZ - 0.05]);
-      b.box(sp, 'wood', [0.5, 0.08, 0.06], [0, T * 0.85, backZ - 0.05]);
       break;
   }
 
@@ -948,9 +885,7 @@ function buildWings(b: PartBuilder, spine: Object3D, p: UnitParams, d: BodyDims)
         }
         break;
       case 'bat':
-        b.box(w, 'dark', [0.6, 0.05, 0.05], [out(0.3), 0.1, 0]);
-        for (const [x, len] of [[0.6, 0.5], [0.4, 0.55], [0.2, 0.45]]) b.box(w, 'dark', [0.03, len, 0.03], [out(x), 0.1 - len / 2, 0]);
-        b.box(w, 'leather', [0.58, 0.42, 0.02], [out(0.3), -0.12, -0.01]);
+        buildBatWing(b, w, side);
         break;
       case 'insect':
         b.box(w, 'ghost', [0.55, 0.16, 0.01], [out(0.28), 0.15, 0], [0, 0, side * 15]);
@@ -962,6 +897,32 @@ function buildWings(b: PartBuilder, spine: Object3D, p: UnitParams, d: BodyDims)
         break;
     }
   }
+}
+
+/**
+ * A leathery wing: an arm bent up at the elbow, fingers fanning out from the wrist, and a
+ * membrane between them whose trailing edge scallops in from fingertip to fingertip.
+ */
+function buildBatWing(b: PartBuilder, w: Object3D, side: number): void {
+  const bone = (from: [number, number], to: [number, number], t: number) => {
+    const dx = to[0] - from[0];
+    const dy = to[1] - from[1];
+    b.box(w, 'dark', [Math.hypot(dx, dy), t, t], [side * (from[0] + dx / 2), from[1] + dy / 2, 0], [0, 0, side * Math.atan2(dy, dx) * (180 / Math.PI)]);
+  };
+  const shoulder: [number, number] = [0.02, 0.05];
+  const elbow: [number, number] = [0.36, 0.38];
+  const wrist: [number, number] = [0.88, 0.28];
+  const tips: [number, number][] = [[1.18, -0.2], [0.92, -0.58], [0.6, -0.68]];
+  const rear: [number, number] = [0.08, -0.5];
+  // membrane: along the arm, out to the first fingertip, then in a scallop through the others back to the body
+  const edge: [number, number][] = [shoulder, elbow, wrist, tips[0], [0.98, -0.3], tips[1], [0.76, -0.45], tips[2], [0.36, -0.46], rear];
+  const shape = new Shape();
+  edge.forEach(([x, y], i) => (i === 0 ? shape.moveTo(side * x, y) : shape.lineTo(side * x, y)));
+  b.mesh(w, new ExtrudeGeometry(shape, { depth: 0.03, bevelEnabled: false }), 'leather', [0, 0, -0.015]);
+  bone(shoulder, elbow, 0.06);
+  bone(elbow, wrist, 0.05);
+  for (const tip of tips) bone(wrist, tip, 0.04);
+  bone(elbow, rear, 0.035);
 }
 
 function buildTail(b: PartBuilder, hips: Object3D, p: UnitParams, d: BodyDims): void {

@@ -159,15 +159,6 @@ export function buildHelmet(b: PartBuilder, head: Object3D, kind: Helmet, fit: H
       b.box(head, 'bone', [s * 0.05, s * 0.9, s * 0.14], [s * 0.5, cy + s * 0.78, -s * 0.22], [-40, 0, 0]);
       buildHair(b, head, p.hairStyle, fit, p.hair, true, p.magic);
       break;
-    case 'plagueMask':
-      // a pale beaked mask with dark goggles, under a black wide-brimmed hat
-      b.box(head, 'bone', [s * 1.04, s * 0.8, s * 0.1], [0, cy - s * 0.05, s * 0.52]);
-      for (const x of [0.22, -0.22]) b.box(head, 'dark', [s * 0.24, s * 0.2, s * 0.06], [x * s, cy + s * 0.08, s * 0.58]);
-      b.cone(head, 'bone', s * 0.2, s * 0.7, [0, cy - s * 0.27, s * 0.88], [110, 0, 0]);
-      b.cylinder(head, 'dark', s * 1.0, s * 0.06, [0, cy + s * 0.45, 0], undefined, 10);
-      b.cylinder(head, 'dark', s * 0.74, s * 0.4, [0, cy + s * 0.68, 0]);
-      buildHair(b, head, p.hairStyle, fit, p.hair, true, p.magic);
-      break;
     case 'chefHat':
       // a tall white toque, puffed out at the top
       b.cylinder(head, 'bone', s * 0.76, s * 0.2, [0, cy + s * 0.5, 0]);
@@ -328,8 +319,6 @@ export function buildFace(b: PartBuilder, head: Object3D, fit: HeadFit, p: UnitP
       if (p.teeth === 'sabreFangs') spike('bone', s * 0.09, s * 0.45, [side * s * 0.15, cy - s * 0.24, s * 0.55], [180, 0, 0]);
     }
     if (p.teeth === 'oneTusk') spike('bone', s * 0.13, s * 0.45, [s * 0.3, cy - s * 0.45, s * 0.56], [25, 0, -15]);
-    if (p.teeth === 'buckTeeth') b.box(head, 'bone', [s * 0.2, s * 0.15, 0.04], [0, cy - s * 0.28, s / 2 + 0.02]);
-    if (p.teeth === 'goldTooth') b.box(head, 'gold', [s * 0.09, s * 0.09, 0.03], [s * 0.1, cy - s * 0.28, s / 2 + 0.015]);
   }
 
   if (p.face === 'eyepatch') {
@@ -422,7 +411,6 @@ function browDepth(p: UnitParams, s: number): number {
     case 'viking':
       return s * HELM_RADIUS;
     case 'full':
-    case 'plagueMask':
       return s * 0.57;
     case 'featherCap':
       return s * 0.56;
@@ -991,8 +979,8 @@ function buildMuzzle(b: PartBuilder, hand: Object3D, at: V3, rot: V3): void {
   }
 }
 
-/** How far a broad cape's side panels fold forward around the body, in degrees. */
-const CAPE_WRAP = 40;
+/** How far each of a broad cape's side panels turns from the one before, in degrees: forward is positive. */
+const CAPE_FOLDS = [26, -12, 34];
 
 /**
  * Cape in two hinged segments hung from the upper back; the lower one widens a little.
@@ -1019,13 +1007,21 @@ export function buildCape(
   }
   const panel = (parent: Object3D, centre: number, side: number, length: number) => {
     b.box(parent, ramp, [centre, length, 0.035], [0, -length / 2, 0]);
+    const width = side / CAPE_FOLDS.length;
     for (const s of [1, -1]) {
-      // hinge at the centre panel's edge; turning it makes the outer edge come forward
-      const hinge = new Object3D();
-      hinge.position.x = (s * centre) / 2;
-      hinge.rotation.y = (-s * CAPE_WRAP * Math.PI) / 180;
-      parent.add(hinge);
-      b.box(hinge, ramp, [side, length, 0.035], [(s * side) / 2, -length / 2, 0]);
+      // each side is a chain of narrow panels, every hinge turning the next one's outer edge
+      // forward (or, for a negative angle, back), so the cape ripples out to the sides
+      let host = parent;
+      let edge = (s * centre) / 2;
+      for (const angle of CAPE_FOLDS) {
+        const hinge = new Object3D();
+        hinge.position.x = edge;
+        hinge.rotation.y = (-s * angle * Math.PI) / 180;
+        host.add(hinge);
+        b.box(hinge, ramp, [width, length, 0.035], [(s * width) / 2, -length / 2, 0]);
+        host = hinge;
+        edge = s * width;
+      }
     }
   };
   panel(cape, shoulderWidth * 0.95, shoulderWidth * 0.45, upper);

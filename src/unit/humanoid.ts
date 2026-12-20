@@ -204,7 +204,7 @@ export function buildHumanoid(p: UnitParams, mats: MaterialLibrary): Humanoid {
     for (const [y, r] of [[0.35, 8], [0.12, -6], [-0.2, 5], [-0.4, -8]]) b.box(joints.head, 'tawny', [head * 1.03, head * 0.06, head * 1.03], [0, headCenter + head * y, 0], [0, 0, r]);
   }
   if (p.body === 'golem') b.box(joints.head, p.magic, [head * 0.04, head * 0.4, 0.02], [-head * 0.3, headCenter + head * 0.2, head / 2 + 0.01], [0, 0, 20]);
-  if (p.glowEyes && p.face !== 'cyclops') {
+  if (p.glowEyes) {
     for (const side of [1, -1]) b.box(joints.head, p.magic, [head * 0.2, head * 0.13, 0.03], [side * head * 0.22, headCenter + head * 0.05, head / 2 + 0.01]);
   }
 

@@ -107,7 +107,7 @@ In the swordsman's S walk row, 81.8 px change per frame on average, of about 174
 | final | After dithering: what's exported. |
 | Δ prev frame | Green appeared, red disappeared, yellow changed colour since the previous frame (wrapping for loops). |
 | runner-up ramp | The ramp with the second most samples, brighter the closer it came to winning. Near-black where there's only one. |
-| priority | Why each pixel shows its ramp: grey the most samples, cyan a thin part, yellow an essential detail that outweighed the rest, orange one given its minimum footprint. |
+| priority | Why each pixel shows its ramp: grey the most samples, cyan a thin part, yellow an essential detail that outweighed the rest, orange one given its minimum footprint, purple what was cleared around a small eye. |
 | essentials | Eyes and glows as sampled: green where a pixel shows them, red where none does. |
 | Δ classic | What the current `materials` and `temporal` settings change from classic. |
 

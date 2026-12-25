@@ -26,6 +26,7 @@ export const UNITS = [
 export const FEATURE_UNITS = [
   { name: 'f-demon', kind: 'humanoid', preset: 'demon', rows: ['walk', 'attack'] },
   { name: 'f-skeleton', kind: 'humanoid', preset: 'skeleton', rows: ['walk', 'attack'] },
+  { name: 'f-skeleton48', kind: 'humanoid', preset: 'skeleton', rows: ['idle', 'walk', 'attack'], extra: { sprite: { frameSize: 48 } } },
   { name: 'f-eyes', kind: 'humanoid', preset: 'villager', rows: ['walk', 'idle'], extra: { unit: { seed: 1, glowEyes: true } } },
   { name: 'f-small-eyes', kind: 'humanoid', preset: 'villager', rows: ['walk', 'idle'], extra: { unit: { seed: 1, glowEyes: true }, sprite: { pixelsPerUnit: 9 } } },
 ];

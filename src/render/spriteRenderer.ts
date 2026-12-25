@@ -34,9 +34,9 @@ export const DEFAULT_SPRITE_SETTINGS: SpriteSettings = {
   outline: 'gapBlack',
   downsample: 'ridge',
   pinholes: 'fill',
-  // both as rendering was before they were added; see bench/visual/features.ts for what the others do
-  materials: 'classic',
-  temporal: 'off',
+  // share links from before v5 have classic and off instead (see shareLink.ts)
+  materials: 'footprint',
+  temporal: 'coverage+shade',
 };
 
 export function anchorOf(s: Pick<SpriteSettings, 'frameSize' | 'anchorY'>): { x: number; y: number } {

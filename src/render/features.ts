@@ -11,13 +11,18 @@
  *   FEATURE_WEIGHT times as much, and with `footprint` a detail big enough to see is always
  *   given a pixel. Only where it doesn't already show in the 8 pixels around, so it isn't grown.
  *
+ * With `footprint`, a small eye (or a skull's mouth; see Detail) isn't left to any vote: it's
+ * drawn as exactly one pixel, always in the same ramp, at its centre. A vote would show now its
+ * socket, now its glow, on one pixel or two as it moves, which reads as blinking.
+ *
  * The samples are of what's visible, so nothing hidden is ever drawn. Beyond that, a material
  * further from the camera than the winner never takes its pixel: a glimpse of the body between
  * an arm and a shield doesn't cut into either. And no pixel is left on its own but an essential
  * detail's: a thin part that comes out as a lone pixel is dropped.
  */
+import { Detail } from './detail';
 import { METAL_RAMPS, PALETTE, paletteIndex, RAMP_NAMES, rampIndex } from './palette';
-import type { FrameSamples, RampLayer } from './postprocess';
+import type { DetailSamples, FrameSamples, RampLayer } from './postprocess';
 import { thinRuns, type AxisRuns } from './ridge';
 
 /** How much more an essential detail's samples count than the winner's. */
@@ -33,13 +38,23 @@ const DEPTH_SLACK = 1;
 /** The same for essential details: in profile, an eye is set in this far from the side of the head. */
 const FEATURE_DEPTH_SLACK = 3;
 
+/** Details of at least this many pixels' worth of samples are drawn, */
+export const MIN_DETAIL = 0.1;
+/** and as one pixel up to this many; bigger ones (close-ups) have pixels enough for the vote. */
+export const MAX_DETAIL = 3.5;
+
 /** Why a pixel shows its ramp. */
-export const Why = { Most: 0, Thin: 1, Weight: 2, Footprint: 3 } as const;
+export const Why = { Most: 0, Thin: 1, Weight: 2, Footprint: 3, Detail: 4 } as const;
 
 /** What each pixel shows: the winner's samples, or those of the material that took the pixel. */
 export interface ShownMaterials extends Omit<RampLayer, 'depth'> {
   why: Uint8Array;
+  /** Which Detail each pixel was given to, or 0. */
+  detail: Uint8Array;
 }
+
+/** Whether a detail is drawn as a single pixel, with `footprint`. */
+export const isSmallDetail = (d: DetailSamples, ss: number): boolean => d.mass >= MIN_DETAIL * ss * ss && d.mass <= MAX_DETAIL * ss * ss;
 
 const RAMP_COUNT = RAMP_NAMES.length;
 const RUST = rampIndex('rust');
@@ -84,9 +99,10 @@ export function featureMass(f: FrameSamples, i: number): number {
 /** What each of the `opaque` pixels shows; see above. `f` is left as it is. */
 export function featureMaterials(f: FrameSamples, opaque: Uint8Array, footprint: boolean): ShownMaterials {
   const n = f.width * f.height;
-  const out: ShownMaterials = { ramp: f.ramp.slice(), count: f.count.slice(), light: f.light.slice(), why: new Uint8Array(n) };
+  const out: ShownMaterials = { ramp: f.ramp.slice(), count: f.count.slice(), light: f.light.slice(), why: new Uint8Array(n), detail: new Uint8Array(n) };
   thinParts(f, opaque, out);
-  essentialDetails(f, opaque, footprint, out);
+  const placed = footprint ? smallDetails(f, opaque, out) : [];
+  essentialDetails(f, opaque, footprint, out, placed);
   return out;
 }
 
@@ -147,10 +163,122 @@ function thinParts(f: FrameSamples, opaque: Uint8Array, out: ShownMaterials): vo
   for (const i of lone) take(out, i, f, Why.Most);
 }
 
-function essentialDetails(f: FrameSamples, opaque: Uint8Array, footprint: boolean, out: ShownMaterials): void {
+/** The eyes of one face: placed together, so the distance between them doesn't change with where they fall between pixels. */
+const PAIRS: readonly (readonly [Detail, Detail])[] = [[Detail.EyeL, Detail.EyeR], [Detail.BeastEyeL, Detail.BeastEyeR]];
+
+/** The layer with the most samples in pixel i of a ramp that isn't one of `ramps`. */
+const layerWithout = (f: FrameSamples, i: number, ramps: ReadonlySet<number>): RampLayer | undefined => [f, ...f.runners].find((l) => l.count[i] > 0 && !ramps.has(l.ramp[i]));
+
+/** Eyes this much closer or further apart than usual for the row (in pixels) are a head turning, not wavering. */
+const PAIR_BAND = 0.75;
+
+/**
+ * The frames of a row with each pair of eyes as far apart as they are in its median frame,
+ * about the same middle, except where the head turns: a distance near a half would otherwise
+ * round one way and the other from frame to frame. The frames given are left as they are.
+ */
+export function steadyPairs(frames: readonly FrameSamples[]): FrameSamples[] {
+  let out = [...frames];
+  for (const [l, r] of PAIRS) {
+    const gaps = out.map((f) => {
+      const [a, b] = [f.details.find((d) => d.id === l), f.details.find((d) => d.id === r)];
+      return a && b ? { a, b, x: b.x - a.x, y: b.y - a.y } : null;
+    });
+    const median = (axis: 'x' | 'y') => gaps.flatMap((g) => (g ? [g[axis]] : [])).sort((p, q) => p - q)[Math.floor(gaps.filter((g) => g).length / 2)];
+    const [mx, my] = [median('x'), median('y')];
+    out = out.map((f, k) => {
+      const g = gaps[k];
+      if (!g || Math.abs(g.x - mx) > PAIR_BAND || Math.abs(g.y - my) > PAIR_BAND) return f;
+      const moved = (d: DetailSamples, side: number) => ({ ...d, x: (g.a.x + g.b.x + side * mx) / 2, y: (g.a.y + g.b.y + side * my) / 2 });
+      return { ...f, details: f.details.map((d) => (d === g.a ? moved(d, -1) : d === g.b ? moved(d, 1) : d)) };
+    });
+  }
+  return out;
+}
+
+/** A pair of eyes less than this many pixels apart sideways (and twice that in all) is a face seen from the side. */
+const PROFILE = 1;
+
+/** Draws each small detail as one pixel; returns their ids. */
+function smallDetails(f: FrameSamples, opaque: Uint8Array, out: ShownMaterials): Detail[] {
+  const { width: w, height: h } = f;
+  let small = f.details.filter((d) => isSmallDetail(d, f.ss));
+  const cleared = small;
+  const at = new Map(small.map((d) => [d.id, [Math.floor(d.x), Math.floor(d.y)]]));
+  for (const [l, r] of PAIRS) {
+    const [a, b] = [small.find((d) => d.id === l), small.find((d) => d.id === r)];
+    if (!a || !b) continue;
+    if (Math.abs(a.x - b.x) < PROFILE && Math.hypot(a.x - b.x, a.y - b.y) < 2 * PROFILE) {
+      // the face from the side: the far eye only peeks out behind the near one, or doesn't
+      const far = a.depth < b.depth || (a.depth === b.depth && a.y < b.y) ? a : b;
+      small = small.filter((d) => d !== far);
+      continue;
+    }
+    // each axis: the distance rounded, then the first eye's place for that distance about their middle
+    const place = (p: number, q: number) => {
+      const apart = Math.round(q - p);
+      const first = Math.floor((p + q - apart) / 2);
+      return [first, first + apart];
+    };
+    const [ax, bx] = place(a.x, b.x);
+    const [ay, by] = place(a.y, b.y);
+    at.set(l, [ax, ay]).set(r, [bx, by]);
+  }
+  // under the eyes, never between them: on their row it'd read as a third eye
+  const mouth = small.find((d) => d.id === Detail.Mouth);
+  const eyes = small.filter((d) => d.id === Detail.EyeL || d.id === Detail.EyeR);
+  if (mouth && eyes.length && eyes.every((e) => mouth.y > e.y)) {
+    const [x, y] = at.get(mouth.id)!;
+    const [p, q] = eyes.map((e) => at.get(e.id)!);
+    // midway between level eyes, where there is a pixel midway
+    const middle = q && p[1] === q[1] && (p[0] + q[0]) % 2 === 0 ? (p[0] + q[0]) / 2 : x;
+    at.set(mouth.id, [middle, Math.max(y, ...eyes.map((e) => at.get(e.id)![1] + 1))]);
+  }
+  // the pixels that show a small detail's own samples go back to what's around it
+  const ids = new Map<number, DetailSamples>(cleared.map((d) => [d.id, d]));
+  const parts = new Set(cleared.flatMap((d) => d.ramps));
+  for (let i = 0; i < out.ramp.length; i++) {
+    // mostly the detail's samples: not hair or cloth that happens to be in the same ramp
+    if (!opaque[i] || !ids.get(f.detail[i])?.ramps.includes(out.ramp[i]) || f.detailCount[i] * 2 < out.count[i]) continue;
+    let from = i;
+    let other = layerWithout(f, i, parts);
+    // all socket: the face beside it, where most of a pixel is
+    if (!other) {
+      around(i, w, h, (j) => {
+        const l = opaque[j] ? layerWithout(f, j, parts) : undefined;
+        if (l && l.depth[j] + DEPTH_SLACK >= f.depth[i] && (!other || l.count[j] > other.count[from])) [other, from] = [l, j];
+      });
+    }
+    if (!other) continue;
+    out.ramp[i] = other.ramp[from];
+    out.count[i] = other.count[from];
+    out.light[i] = other.light[from];
+    out.why[i] = Why.Detail;
+  }
+  const free = (i: number, d: DetailSamples) => opaque[i] === 1 && out.why[i] !== Why.Footprint && d.depth + FEATURE_DEPTH_SLACK >= f.depth[i];
+  for (const d of small) {
+    const [x, y] = at.get(d.id)!;
+    let i = x >= 0 && y >= 0 && x < w && y < h ? y * w + x : -1;
+    if (i < 0 || !free(i, d)) {
+      // off the silhouette or behind something: the free pixel with the most of it, if any
+      i = -1;
+      for (let j = 0; j < out.ramp.length; j++) if (f.detail[j] === d.id && free(j, d) && (i < 0 || f.feature.count[j] > f.feature.count[i])) i = j;
+      if (i < 0) continue;
+    }
+    out.ramp[i] = d.ramp;
+    // the light of all of it, not of what's in this pixel; its average is all that's read
+    out.count[i] = 1;
+    out.light[i] = Math.round(d.light / d.count);
+    out.why[i] = Why.Footprint;
+    out.detail[i] = d.id;
+  }
+  return cleared.map((d) => d.id);
+}
+
+function essentialDetails(f: FrameSamples, opaque: Uint8Array, footprint: boolean, out: ShownMaterials, placed: readonly number[]): void {
   const { width: w, height: h, ss, feature } = f;
   const candidates: number[] = [];
-  for (let i = 0; i < feature.count.length; i++) if (feature.count[i] && opaque[i] && !showsFeature(f, out, opaque, i)) candidates.push(i);
+  for (let i = 0; i < feature.count.length; i++) if (feature.count[i] && opaque[i] && !placed.includes(f.detail[i]) && !showsFeature(f, out, opaque, i)) candidates.push(i);
   // the most covered first, so a detail lands where most of it is and the rest of it finds it shown
   candidates.sort((a, b) => feature.count[b] - feature.count[a] || a - b);
   for (const i of candidates) {

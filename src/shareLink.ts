@@ -2,15 +2,15 @@
  * Share links: the settings in the `s` query parameter, as URL-safe base64 of JSON (share.ts),
  * with a format version `v`. A link records what differs from the app's defaults; whatever it
  * leaves out takes the app's current defaults, whichever version made it, so links render with
- * today's defaults where they don't say otherwise. The versions differ only in how the unit
- * travels. See SHARE_LINK_VERSIONING.md.
+ * today's defaults where they don't say otherwise; except for the sampling settings v5 turned
+ * on, which older links keep off. Otherwise the versions differ only in how the unit travels. See SHARE_LINK_VERSIONING.md.
  */
 import { decodeSettings, diffSettings, encodeSettings, mergeSettings, SHARE_PARAM } from './share';
 import { paramsKey, presetParams, SHARE_CHOICES, SHARE_RANGES, type SharedSettings } from './settings';
 import { KINDS, type AnyParams } from './subjects';
 
 /** The version new links are written in. */
-export const SHARE_VERSION = 4;
+export const SHARE_VERSION = 5;
 
 export interface LinkFormat {
   /** null for a link without one. */
@@ -21,20 +21,29 @@ export interface LinkFormat {
    * fields go over the page's starting unit.
    */
   fromPreset: boolean;
+  /**
+   * Before v5: what the link leaves out of sprite.materials and sprite.temporal is as sprites
+   * were rendered then (LEGACY_SAMPLING), not today's defaults, so the link looks the same.
+   */
+  legacySampling: boolean;
 }
+
+const LEGACY_SAMPLING = { materials: 'classic', temporal: 'off' } as const;
 
 /** Every format a link can be in; all are read. */
 export const FORMATS = {
   /** Hand-made, or cut short: never written by the app (v1 already had `v`). Read as v1. */
-  unversioned: { version: null, fromPreset: false },
+  unversioned: { version: null, fromPreset: false, legacySampling: true },
   /** Every setting there was then, the unit's params in full. */
-  1: { version: 1, fromPreset: false },
+  1: { version: 1, fromPreset: false, legacySampling: true },
   /** Only what differs from the defaults and from the unit the preset and seed give; the seed always. */
-  2: { version: 2, fromPreset: true },
+  2: { version: 2, fromPreset: true, legacySampling: true },
   /** As v2 (written while the defaults were Classic + Inner; sprite.pinholes added). */
-  3: { version: 3, fromPreset: true },
+  3: { version: 3, fromPreset: true, legacySampling: true },
   /** As v2 (written since the defaults are Ridge + Gap Black). */
-  4: { version: 4, fromPreset: true },
+  4: { version: 4, fromPreset: true, legacySampling: true },
+  /** As v4 (written since eyes are kept and frames held by default). */
+  5: { version: 5, fromPreset: true, legacySampling: false },
 } satisfies Record<string, LinkFormat>;
 
 /** A link the app can't open: not a link's settings, or a version it doesn't know. */
@@ -76,6 +85,7 @@ export function readShareLink(text: string, startup: SharedSettings): ReadLink {
   if (!isObject(payload)) throw new ShareLinkError("it doesn't hold any settings.");
   const format = formatOf(payload);
   const settings = structuredClone(startup);
+  if (format.legacySampling) Object.assign(settings.sprite, LEGACY_SAMPLING);
   const target = settings as unknown as Record<string, unknown>;
   let skipped: string[] = [];
   mergeSettings(target, payload, SHARE_CHOICES, { ranges: SHARE_RANGES, skipped });

@@ -1,8 +1,9 @@
 import { coloredOutline } from './coloredOutline';
 import { gapBlackOutline, stableColoredOutline } from './gapOutline';
-import { OUTLINE_INDEX, paletteIndex, RAMP_NAMES, rampIndex, SHADES } from './palette';
+import { MAGIC_RAMPS, OUTLINE_INDEX, paletteIndex, RAMP_NAMES, rampIndex, SHADES } from './palette';
 import type { PortraitBackground } from './portrait';
-import { featureMaterials } from './features';
+import { type Detail, DETAIL_COUNT, FEATURE_ALPHA } from './detail';
+import { featureMaterials, steadyPairs } from './features';
 import { heldMin, ridgeCoverage } from './ridge';
 
 /** Sprite frame as palette indices, row-major from the top-left; 0 is transparent. */
@@ -37,6 +38,7 @@ export type Materials = 'classic' | 'features' | 'footprint';
 export type Temporal = 'off' | 'coverage' | 'coverage+shade';
 
 const RAMP_COUNT = RAMP_NAMES.length;
+const GLOWS = RAMP_NAMES.map((r) => MAGIC_RAMPS.includes(r));
 
 export interface PostprocessSettings {
   /** Fraction of a block that must be covered for the output pixel to be opaque. */
@@ -78,6 +80,11 @@ export interface FrameSamples extends RampLayer {
   runners: RampLayer[];
   /** The samples of each block on essential details (see FEATURE_ALPHA), counted in the layers above too: those of the ramp with the most of them. */
   feature: RampLayer;
+  /** The Detail with the most samples in each block, or 0, and how many it has. */
+  detail: Uint8Array;
+  detailCount: Uint8Array;
+  /** Every Detail in the frame, by id. */
+  details: DetailSamples[];
   /** Dithered to this opacity once shaded, the pattern shifted sideways by phase. */
   opacity: number;
   phase: number;
@@ -85,11 +92,21 @@ export interface FrameSamples extends RampLayer {
 
 export const NO_RAMP = 255;
 
-/**
- * The sprite pass's alpha on essential details (eyes, and ramps that glow; see materials.ts),
- * 255 on everything else drawn: sampling can tell an eye from hair in the same ramp by it.
- */
-export const FEATURE_ALPHA = 128;
+/** What a frame has of one Detail, over all its pixels. */
+export interface DetailSamples {
+  id: Detail;
+  /** Its samples, whatever their ramp, and their centre in output pixels from the top-left corner. */
+  mass: number;
+  x: number;
+  y: number;
+  /** The ramp it's drawn in: the one that glows if any does, else the one with the most samples; with that ramp's samples, light and mean depth. */
+  ramp: number;
+  count: number;
+  light: number;
+  depth: number;
+  /** Every ramp it has samples in. */
+  ramps: number[];
+}
 
 /** Ramps kept per pixel besides the one covering most of it. */
 export const RUNNERS = 2;
@@ -121,6 +138,9 @@ export function sampleFrame(buf: Uint8Array, width: number, height: number, ss: 
     covered: new Uint8Array(n),
     runners: Array.from({ length: RUNNERS }, () => emptyLayer(n)),
     feature: emptyLayer(n),
+    detail: new Uint8Array(n),
+    detailCount: new Uint8Array(n),
+    details: [],
     opacity,
     phase,
   };
@@ -133,6 +153,9 @@ export function sampleFrame(buf: Uint8Array, width: number, height: number, ss: 
   const fCounts = new Uint8Array(RAMP_COUNT);
   const fLights = new Uint16Array(RAMP_COUNT);
   const fDepths = new Uint16Array(RAMP_COUNT);
+  // per Detail: its samples in the block; and over the frame, their positions summed, and per ramp their count, light and depth
+  const dCounts = new Uint8Array(DETAIL_COUNT);
+  const dSums = Array.from({ length: DETAIL_COUNT }, () => ({ mass: 0, x: 0, y: 0, ramps: new Map<number, { count: number; light: number; depth: number }>() }));
   const layers: RampLayer[] = [f, ...f.runners];
   const put = (l: RampLayer, o: number, ramp: number, count: number, light: number, depth: number) => {
     l.ramp[o] = ramp;
@@ -157,7 +180,20 @@ export function sampleFrame(buf: Uint8Array, width: number, height: number, ss: 
           if (counts[ramp]++ === 0) seen[seenCount++] = ramp;
           lights[ramp] += buf[i + 1];
           depths[ramp] += buf[i + 2];
-          if (buf[i + 3] === FEATURE_ALPHA) {
+          if (buf[i + 3] !== 255 && buf[i + 3] >= FEATURE_ALPHA) {
+            const id = buf[i + 3] - FEATURE_ALPHA;
+            if (id > 0 && id < DETAIL_COUNT) {
+              dCounts[id]++;
+              const d = dSums[id];
+              d.mass++;
+              d.x += ox * ss + dx + 0.5;
+              d.y += (oy + 1) * ss - dy - 0.5;
+              let r = d.ramps.get(ramp);
+              if (!r) d.ramps.set(ramp, (r = { count: 0, light: 0, depth: 0 }));
+              r.count++;
+              r.light += buf[i + 1];
+              r.depth += buf[i + 2];
+            }
             fCounts[ramp]++;
             fLights[ramp] += buf[i + 1];
             fDepths[ramp] += buf[i + 2];
@@ -185,8 +221,24 @@ export function sampleFrame(buf: Uint8Array, width: number, height: number, ss: 
         counts[ramp] = lights[ramp] = depths[ramp] = 0;
         fCounts[ramp] = fLights[ramp] = fDepths[ramp] = 0;
       }
+      if (f.feature.count[o]) {
+        let most = 0;
+        for (let id = 1; id < DETAIL_COUNT; id++) {
+          if (dCounts[id] > most) {
+            most = dCounts[id];
+            f.detail[o] = id;
+            f.detailCount[o] = most;
+          }
+          dCounts[id] = 0;
+        }
+      }
     }
   }
+  dSums.forEach(({ mass, x, y, ramps }, id) => {
+    if (!mass) return;
+    const [ramp, r] = [...ramps].sort(([a, p], [b, q]) => Number(GLOWS[b]) - Number(GLOWS[a]) || q.count - p.count || a - b)[0];
+    f.details.push({ id: id as Detail, mass, x: x / mass / ss, y: y / mass / ss, ramp, count: r.count, light: r.light, depth: Math.round(r.depth / r.count), ramps: [...ramps.keys()] });
+  });
   return f;
 }
 
@@ -207,9 +259,33 @@ export const SHADE_BAND = 0.03;
 export function coverageMask(f: FrameSamples, settings: Pick<PostprocessSettings, 'coverage' | 'downsample'>, prev?: Uint8Array): Uint8Array {
   const min = minCovered(f.ss, settings.coverage);
   const band = prev ? Math.round(f.ss * f.ss * COVERAGE_BAND) : 0;
-  if (settings.downsample === 'ridge') return ridgeCoverage(f, min, prev, band);
   // an empty pixel is never drawn, however low the threshold
-  return f.covered.map((c, i) => (c >= heldMin(min, band, prev?.[i]) ? 1 : 0));
+  const mask = (prev?: Uint8Array): Uint8Array =>
+    settings.downsample === 'ridge' ? ridgeCoverage(f, min, prev, band) : f.covered.map((c, i) => (c >= heldMin(min, band, prev?.[i]) ? 1 : 0));
+  return prev ? smoothHeld(mask(prev), mask(), f.width, f.height) : mask();
+}
+
+/**
+ * `held` without the bumps and notches that holding single pixels leaves on a straight edge:
+ * one that sticks out of the edge, or is missing from it, on its own is as `plain` (nothing
+ * held) has it. The tip of a thin part has no edge beside it, so it's still held.
+ */
+function smoothHeld(held: Uint8Array, plain: Uint8Array, w: number, h: number): Uint8Array {
+  const out = held.slice();
+  const at = (x: number, y: number) => (x >= 0 && y >= 0 && x < w && y < h ? held[y * w + x] : 0);
+  for (let i = 0; i < out.length; i++) {
+    if (held[i] === plain[i]) continue;
+    const x = i % w;
+    const y = (i - x) / w;
+    const v = held[i];
+    for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
+      // the row it stands on (all of the other kind than what's around it), and what's beside it
+      const base = [-1, 0, 1].every((k) => at(x + dx + k * dy, y + dy + k * dx) === 1);
+      const beside = [-1, 1].every((k) => at(x + k * dy, y + k * dx) !== v);
+      if (base && beside && at(x - dx, y - dy) === 0) out[i] = plain[i];
+    }
+  }
+  return out;
 }
 
 type PixelSettings = Pick<PostprocessSettings, 'coverage' | 'thresholds' | 'downsample' | 'materials' | 'temporal'>;
@@ -222,7 +298,9 @@ export function shadePixels(f: FrameSamples, settings: PixelSettings, prev?: Ind
   const out = new Uint8Array(f.width * f.height);
   const before = settings.temporal && settings.temporal !== 'off' ? prev?.data : undefined;
   const opaque = coverageMask(f, settings, before);
-  const shown = settings.materials && settings.materials !== 'classic' ? featureMaterials(f, opaque, settings.materials === 'footprint') : f;
+  const featured = settings.materials && settings.materials !== 'classic' ? featureMaterials(f, opaque, settings.materials === 'footprint') : null;
+  const shown = featured ?? f;
+  const eyes = featured?.detail;
   const holdShade = settings.temporal === 'coverage+shade' ? before : undefined;
   const t = settings.thresholds;
   const [t0, t1, t2] = t;
@@ -230,7 +308,9 @@ export function shadePixels(f: FrameSamples, settings: PixelSettings, prev?: Ind
     if (f.ramp[i] === NO_RAMP || !opaque[i]) continue;
     const light = shown.light[i] / shown.count[i] / 255;
     let shade = light < t0 ? 0 : light < t1 ? 1 : light < t2 ? 2 : 3;
-    if (holdShade?.[i]) {
+    // a small eye that glows is always the same colour, however its face is lit; the lightest shade is nearly white
+    if (eyes?.[i] && GLOWS[shown.ramp[i]]) shade = 2;
+    if (holdShade?.[i] && !(eyes?.[i] && GLOWS[shown.ramp[i]])) {
       // still the same ramp, one shade away and barely over the threshold between them: as it was
       const was = holdShade[i] - paletteIndex(shown.ramp[i], 0);
       if (was >= 0 && was < SHADES && Math.abs(was - shade) === 1 && Math.abs(light - t[Math.min(was, shade)]) < SHADE_BAND) shade = was;
@@ -276,6 +356,7 @@ const MAX_LAPS = 4;
  */
 export function shadeSequence(frames: readonly FrameSamples[], settings: PostprocessSettings, loop: boolean, glow: readonly number[] = []): ShadeStages[] {
   if (!settings.temporal || settings.temporal === 'off' || frames.length < 2) return frames.map((f) => shadeStages(f, settings, glow));
+  if (settings.materials === 'footprint') frames = steadyPairs(frames);
   let shaded: IndexedFrame[] = [];
   let before = loop ? shadePixels(frames[frames.length - 1], settings) : undefined;
   for (let lap = 0; lap < (loop ? MAX_LAPS : 1); lap++) {

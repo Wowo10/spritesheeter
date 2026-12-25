@@ -3,7 +3,7 @@
  * was gathered (FrameSamples) and, when it was kept, the supersampled pass itself. Nothing here
  * changes what's exported; it only draws and counts.
  */
-import { around, featureMass, MIN_FOOTPRINT, Why, featureMaterials, showsFeature, type ShownMaterials } from './features';
+import { around, featureMass, MIN_FOOTPRINT, Why, featureMaterials, isSmallDetail, showsFeature, type ShownMaterials } from './features';
 import { OUTLINE_INDEX, paletteIndex, RAMP_NAMES, SHADES, type RGB } from './palette';
 import { coverageMask, minCovered, NO_RAMP, shadeSequence, type Downsample, type FrameSamples, type IndexedFrame, type Materials, type Outline, type PostprocessSettings, type ShadeStages, type Temporal } from './postprocess';
 
@@ -122,13 +122,13 @@ export function runnerUpToRgba(f: FrameSamples, palette: RGB[]): Uint8ClampedArr
 }
 
 /** What each pixel shows with these settings, given which are opaque: the samples' own dominant ramps, or the feature-aware choice. */
-function shownMaterials(f: FrameSamples, opaque: Uint8Array, settings: Pick<PostprocessSettings, 'materials'>): Pick<ShownMaterials, 'ramp' | 'count' | 'why'> {
+function shownMaterials(f: FrameSamples, opaque: Uint8Array, settings: Pick<PostprocessSettings, 'materials'>): Pick<ShownMaterials, 'ramp' | 'count' | 'why'> & Partial<Pick<ShownMaterials, 'detail'>> {
   if (settings.materials && settings.materials !== 'classic') return featureMaterials(f, opaque, settings.materials === 'footprint');
   return { ramp: f.ramp, count: f.count, why: new Uint8Array(f.ramp.length) };
 }
 
 /** Why a drawn pixel shows another ramp than the one with the most samples, as priorityToRgba draws it. */
-export const WHY_RGB: Record<number, RGB> = { [Why.Thin]: [40, 220, 255], [Why.Weight]: [250, 210, 60], [Why.Footprint]: [255, 130, 30] };
+export const WHY_RGB: Record<number, RGB> = { [Why.Thin]: [40, 220, 255], [Why.Weight]: [250, 210, 60], [Why.Footprint]: [255, 130, 30], [Why.Detail]: [150, 100, 200] };
 /** Essential details that show, and those that don't. */
 export const SHOWN_RGB: RGB = [80, 230, 80];
 export const MISSING_RGB: RGB = [240, 60, 60];
@@ -144,7 +144,7 @@ export function priorityToRgba(f: FrameSamples, settings: FeatureSettings): Uint
   return data;
 }
 
-/** An essential detail as sampled: a patch of neighbouring pixels (diagonals included) with samples of it, all of one ramp. */
+/** An essential detail as sampled: a small Detail (one eye), or else a patch of neighbouring pixels (diagonals included) with samples of it, all of one ramp. */
 export interface Feature {
   ramp: number;
   pixels: number[];
@@ -152,6 +152,10 @@ export interface Feature {
   peak: number;
   /** Whether any drawn pixel shows it. */
   shown: boolean;
+  /** Which Detail it is, or 0. */
+  id: number;
+  /** The ramps of the pixels that show it, in order: when this changes between frames, it blinks or changes colour. */
+  look: string;
 }
 
 /** The essential details of a frame big enough to see (as `footprint` has it), and whether they show with these settings. `drawn` is which pixels are opaque, if it's known. */
@@ -160,6 +164,17 @@ export function frameFeatures(f: FrameSamples, settings: FeatureSettings, drawn 
   const shown = shownMaterials(f, drawn, settings);
   const seen = new Uint8Array(w * h);
   const out: Feature[] = [];
+  const looks = (ramps: number[]) => ramps.sort((a, b) => a - b).join();
+  for (const d of f.details.filter((d) => isSmallDetail(d, f.ss))) {
+    const pixels: number[] = [];
+    f.detail.forEach((id, i) => id === d.id && pixels.push(i));
+    pixels.forEach((i) => (seen[i] = 1));
+    // the pixel given to it can be one it's only beside
+    const given = [...shown.why.keys()].filter((i) => shown.why[i] === Why.Footprint && shown.detail?.[i] === d.id);
+    const showing = given.length ? given : pixels.filter((i) => showsFeature(f, shown, drawn, i));
+    const peak = Math.min(h - 1, Math.floor(d.y)) * w + Math.min(w - 1, Math.floor(d.x));
+    out.push({ ramp: d.ramp, pixels, peak, shown: showing.length > 0, id: d.id, look: looks(showing.map((i) => shown.ramp[i])) });
+  }
   for (let i = 0; i < seen.length; i++) {
     if (!feature.count[i] || seen[i]) continue;
     const pixels = [i];
@@ -173,7 +188,8 @@ export function frameFeatures(f: FrameSamples, settings: FeatureSettings, drawn 
     }
     const peak = pixels.reduce((a, b) => (feature.count[b] > feature.count[a] ? b : a));
     if (featureMass(f, peak) < MIN_FOOTPRINT * f.ss * f.ss) continue;
-    out.push({ ramp: feature.ramp[i], pixels, peak, shown: pixels.some((p) => showsFeature(f, shown, drawn, p)) });
+    const showing = pixels.filter((p) => showsFeature(f, shown, drawn, p));
+    out.push({ ramp: feature.ramp[i], pixels, peak, shown: showing.length > 0, id: 0, look: looks(showing.map((p) => shown.ramp[p])) });
   }
   return out;
 }
@@ -199,6 +215,8 @@ export interface FeatureContinuity {
   lost: number;
   /** Times one that didn't show does in the next. */
   regained: number;
+  /** Times one that's there in both frames is drawn in other colours, or on more or fewer pixels, than before: it blinks. */
+  blinks: number;
 }
 
 /** A detail is the same one in the next frame if its ramp is, and its peak is at most this many pixels away. */
@@ -207,7 +225,7 @@ const FEATURE_REACH = 2;
 /** Matches the essential details of each frame to those of the one before (wrapping for loops). `drawn` is which pixels of each frame are opaque, if it's known. */
 export function featureContinuity(frames: readonly FrameSamples[], loop: boolean, settings: FeatureSettings, drawn?: readonly Uint8Array[]): FeatureContinuity {
   const all = frames.map((f, k) => frameFeatures(f, settings, drawn?.[k]));
-  const c: FeatureContinuity = { features: 0, missing: 0, lost: 0, regained: 0 };
+  const c: FeatureContinuity = { features: 0, missing: 0, lost: 0, regained: 0, blinks: 0 };
   all.forEach((features, k) => {
     c.features += features.length;
     c.missing += features.filter((g) => !g.shown).length;
@@ -216,9 +234,10 @@ export function featureContinuity(frames: readonly FrameSamples[], loop: boolean
     const before = [...all[(k + all.length - 1) % all.length]];
     for (const g of features) {
       const away = (p: Feature) => Math.max(Math.abs((p.peak % w) - (g.peak % w)), Math.abs(Math.floor(p.peak / w) - Math.floor(g.peak / w)));
-      const near = before.filter((p) => p.ramp === g.ramp && away(p) <= FEATURE_REACH).sort((a, b) => away(a) - away(b));
+      const near = before.filter((p) => p.id === g.id && p.ramp === g.ramp && (g.id > 0 || away(p) <= FEATURE_REACH)).sort((a, b) => away(a) - away(b));
       if (!near.length) continue;
       before.splice(before.indexOf(near[0]), 1);
+      if (near[0].look !== g.look) c.blinks++;
       if (near[0].shown && !g.shown) c.lost++;
       if (!near[0].shown && g.shown) c.regained++;
     }
@@ -389,6 +408,8 @@ export interface RowStats {
   featuresMissing: number;
   /** Essential details that showed in the frame before and are still there, but don't show. */
   featuresLost: number;
+  /** Essential details drawn differently than in the frame before: gone, back, recoloured, or on more or fewer pixels. */
+  featuresBlinking: number;
 }
 
 /** Two sides of a narrow gap belong to separate parts when they don't join within this many steps. */
@@ -439,13 +460,14 @@ export function rowStats(frames: FrameSamples[], loop: boolean, settings: Postpr
   const c = featureContinuity(frames, loop, settings, stages.map((s) => s.shaded.data.map((v) => (v ? 1 : 0))));
   st.features = c.features / (frames.length || 1);
   st.featuresMissing = c.missing / (frames.length || 1);
+  st.featuresBlinking = c.blinks / Math.max(1, loop ? frames.length : frames.length - 1);
   st.featuresLost = c.lost / Math.max(1, loop ? frames.length : frames.length - 1);
   return st;
 }
 
 /** rowStats from frames already shaded, outlined and finished (`dropped` and the essential details need the samples: 0 here). */
 export function stageStats(stages: readonly ShadeStages[], loop: boolean): RowStats {
-  const st: RowStats = { frames: stages.length, drawn: 0, dropped: 0, thin: 0, outline: 0, black: 0, filled: 0, edges: 0, bare: 0, gaps: 0, gapsOpen: 0, dents: 0, dentsOpen: 0, partGaps: 0, partGapsOpen: 0, disappeared: 0, changed: 0, outlineRecoloured: 0, lone: 0, features: 0, featuresMissing: 0, featuresLost: 0 };
+  const st: RowStats = { frames: stages.length, drawn: 0, dropped: 0, thin: 0, outline: 0, black: 0, filled: 0, edges: 0, bare: 0, gaps: 0, gapsOpen: 0, dents: 0, dentsOpen: 0, partGaps: 0, partGapsOpen: 0, disappeared: 0, changed: 0, outlineRecoloured: 0, lone: 0, features: 0, featuresMissing: 0, featuresLost: 0, featuresBlinking: 0 };
   for (const { shaded, outlined, final } of stages) {
     const { width: w, height: h } = shaded;
     const d = shaded.data;

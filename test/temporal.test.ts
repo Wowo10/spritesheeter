@@ -55,6 +55,23 @@ describe('holding coverage between frames', () => {
     expect(drawn(shadeSequence([px(64), px(0), px(64)], held('coverage', { coverage: 0.01 }), true))).toEqual([1, 0, 1]);
   });
 
+  it('leaves no bump or notch of one pixel on a straight edge, but holds an edge as a whole', () => {
+    // a 5 px wide block whose top row is covered as given, over two full rows
+    const block = (top: number[]) => {
+      const buf = new Uint8Array(7 * SS * 7 * SS * 4);
+      const covered = [...Array(14).fill(0), ...[0, ...top, 0], ...Array.from({ length: 14 }, (_, i) => (i % 7 > 0 && i % 7 < 6 ? 64 : 0)), ...Array(14).fill(0)];
+      covered.forEach((n, i) => {
+        for (let k = 0; k < n; k++) buf.set([2 * STEP, 200, 0, 255], (((6 - Math.floor(i / 7)) * SS + (k >> 3)) * 7 * SS + (i % 7) * SS + (k & 7)) * 4);
+      });
+      return sampleFrame(buf, 7, 7, SS, STEP);
+    };
+    const top = (rows: number[][]) => Array.from(shadeSequence(rows.map(block), held('coverage'), false).at(-1)!.shaded.data.subarray(15, 20), (v) => (v ? 1 : 0)).join('');
+    const [on, off] = [MIN + 10, MIN - 2];
+    expect(top([[0, 0, on, 0, 0], [0, 0, off, 0, 0]])).toBe('00000');
+    expect(top([[on, on, 0, on, on], [on, on, MIN + 2, on, on]])).toBe('11111');
+    expect(top([[on, on, on, on, on], [off, off, off, off, off]])).toBe('11111');
+  });
+
   it('keeps ridge parts one pixel wide, on the same pixel until the other is clearly more covered', () => {
     // a thin upright part over two columns, with these samples of 64 in each
     const part = (left: number, right: number) => ({ width: 4, height: 6, ss: SS, covered: Uint8Array.from({ length: 24 }, (_, i) => [0, left, right, 0][i % 4]) });

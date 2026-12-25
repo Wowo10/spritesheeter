@@ -425,22 +425,24 @@ Paired with ridge coverage it gives thin parts that stay 1 px and limbs that sta
 
 # Part 3: feature-aware materials and holding between frames
 
-Two opt-in settings, both off by default: **materials** (`classic`, `features`, `footprint`) and **temporal** (`off`, `coverage`, `coverage+shade`; "hold between frames" in the menu). What they do is in [README.md](README.md) and at the top of [src/render/features.ts](src/render/features.ts).
+Two settings: **materials** (`classic`, `features`, `footprint`) and **temporal** (`off`, `coverage`, `coverage+shade`; "hold between frames" in the menu). New projects use `footprint` and `coverage+shade`; links shared before that keep `classic` and `off`. What they do is in [README.md](README.md) and at the top of [src/render/features.ts](src/render/features.ts).
 
 - **Classic is unchanged.** 225 frames rendered by the previous commit and by this one gave the same samples, and the same pixels in every downsample and outline combination.
-- **Method:** `npm run bench:visual`, step 4: 19 units, 915 frames, Ridge + Gap Black, averages per frame.
+- **Method:** `npm run bench:visual`, step 4: 20 units, 985 frames, Ridge + Gap Black, averages per frame.
 
 | | classic | features | footprint | footprint + `coverage+shade` | classic + `coverage+shade` |
 |---|---|---|---|---|---|
-| drawn px | 163.7 | 163.7 | 163.7 | 164.3 | 164.3 |
-| px alone in their ramp | 1.71 | 1.30 | 1.35 | 1.36 | 1.74 |
-| essential details not shown, of 0.263 | 0.120 | 0.031 | 0.001 | 0.001 | 0.120 |
-| essential details lost since the frame before | 0.022 | 0.015 | 0.001 | 0.001 | 0.022 |
-| px changing per frame | 113.1 | 114.4 | 114.5 | 96.7 | 95.2 |
-| shading, ms per frame | 0.08 | 0.25 | 0.25 | 0.48 | 0.12 |
+| drawn px | 161.9 | 161.9 | 161.9 | 162.5 | 162.5 |
+| px alone in their ramp | 1.71 | 1.33 | 1.44 | 1.46 | 1.73 |
+| essential details not shown, of 0.513 | 0.330 | 0.149 | 0.043 | 0.043 | 0.330 |
+| essential details lost since the frame before | 0.059 | 0.038 | 0.006 | 0.006 | 0.058 |
+| px changing per frame | 114.0 | 115.3 | 115.3 | 97.5 | 96.1 |
+| shading, ms per frame | 0.08 | 0.26 | 0.27 | 0.51 | 0.12 |
 
-- **Eyes:** classic drops 46% of the essential details big enough to see; `footprint` drops one in the whole set, a glow mostly outside the silhouette.
-- **No speckle:** lone pixels go down, since joined-up straps replace fragments. The silhouette doesn't change with `materials` alone.
+- **Eyes:** a first version only guaranteed each detail *a* pixel, and eyes still blinked: a skull's sockets and the glow in them competed, so an eye turned green, then dark, on one pixel or two. Now every part of an eye is marked with which eye it is ([src/render/detail.ts](src/render/detail.ts)), and `footprint` draws a small one as exactly one pixel, always in its glow's colour. A pair is placed together, and while frames are held its distance is kept through the row. A skull's nose and teeth are one mark under the eyes.
+- **Blinking**, times a detail is drawn in other colours or on another number of pixels than in the frame before, over the captured rows: skeleton at 48 px 44 in classic, 55 in `features`, 0 in `footprint`; skeleton at 32 px 24, 40, 0; glowing eyes 22, 16, 0. What's left in `footprint` is mostly flames, which do change size.
+- **Not shown** in `footprint` is mostly the far eye in profile, left out on purpose since it only peeks out in some frames.
+- **The silhouette** doesn't change with `materials` alone.
 - **Holding** cuts changing pixels by about 15%. `materials` on its own adds about 1%.
-- **Cost:** gathering also does more work whatever the settings, 0.30 ms against 0.20 for a 32 px frame and 18.6 against 12.6 for a 256 px one, once per render.
+- **Cost:** gathering also does more work whatever the settings, 0.45 ms against 0.21 for a 32 px frame and 20.5 against 12.6 for a 256 px one, once per render.
 - **Limits:** loaded models have no marked eyes, so only their thin parts and ramps that glow are favoured. A detail in the same ramp as what's around it can't be told apart in the sprite, whatever its priority.

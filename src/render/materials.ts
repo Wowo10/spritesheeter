@@ -1,5 +1,5 @@
 import { Mesh, ShaderMaterial, Vector3, type Object3D } from 'three';
-import { FEATURE_ALPHA } from './postprocess';
+import { FEATURE_ALPHA, type Detail } from './detail';
 import { METAL_RAMPS, rampIndex, rampRgb, type RampName, type RGB } from './palette';
 
 /**
@@ -145,7 +145,7 @@ const fragmentShader = /* glsl */ `
       // the sprite cameras are orthographic, so depth is linear
       float dist = mix(${CAMERA_NEAR.toFixed(1)}, ${CAMERA_FAR.toFixed(1)}, gl_FragCoord.z);
       float near = clamp(0.5 + (${CAMERA_DISTANCE.toFixed(1)} - dist) / ${DEPTH_SPAN.toFixed(1)}, 0.0, 1.0);
-      gl_FragColor = vec4((rust ? uRustId : uId) / 255.0, light, near, uFeature > 0.5 ? ${FEATURE_ALPHA.toFixed(1)} / 255.0 : 1.0);
+      gl_FragColor = vec4((rust ? uRustId : uId) / 255.0, light, near, uFeature > -0.5 ? (${FEATURE_ALPHA.toFixed(1)} + uFeature) / 255.0 : 1.0);
     } else {
       int s = light < uThresholds.x ? 0 : light < uThresholds.y ? 1 : light < uThresholds.z ? 2 : 3;
       vec3 c = s == 0 ? (rust ? uRustRamp[0] : uRamp[0])
@@ -180,12 +180,13 @@ export class MaterialLibrary {
     return this.variant(ramp, rusty ? RUSTY : '');
   }
 
-  /** The material for an essential detail (an eye): it looks the same, but sampling can favour it. Named after its ramp too. */
-  feature(ramp: RampName): ShaderMaterial {
-    return this.variant(ramp, FEATURE);
+  /** The material for part of an essential detail (an eye): it looks the same, but sampling can favour it. Named after its ramp too. */
+  feature(ramp: RampName, detail: Detail): ShaderMaterial {
+    return this.variant(ramp, `${FEATURE}${detail}`, detail);
   }
 
-  private variant(ramp: RampName, suffix: '' | typeof RUSTY | typeof FEATURE): ShaderMaterial {
+  /** `feature`: the Detail it's part of, 0 for an essential detail that's none of those, -1 for anything else. */
+  private variant(ramp: RampName, suffix: string, feature: number = ramp in MIN_LIGHT ? 0 : -1): ShaderMaterial {
     const key = ramp + suffix;
     let mat = this.cache.get(key);
     if (!mat) {
@@ -198,7 +199,7 @@ export class MaterialLibrary {
           uMinLight: { value: MIN_LIGHT[ramp] ?? 0 },
           uRamp: { value: toVectors(this.colors(ramp)) },
           uRust: { value: suffix === RUSTY ? 1 : 0 },
-          uFeature: { value: suffix === FEATURE || ramp in MIN_LIGHT ? 1 : 0 },
+          uFeature: { value: feature },
           uRustId: { value: (rampIndex('rust') + 1) * ID_STEP },
           uRustRamp: { value: toVectors(this.colors('rust')) },
         },

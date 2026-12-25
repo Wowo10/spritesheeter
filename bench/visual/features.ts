@@ -20,6 +20,7 @@ const STATS: [keyof RowStats, string][] = [
   ['features', 'essential details'],
   ['featuresMissing', 'of them not shown'],
   ['featuresLost', 'lost since the frame before'],
+  ['featuresBlinking', 'blinking since the frame before'],
   ['changed', 'px changing per frame'],
   ['disappeared', 'px disappearing per frame'],
 ];
@@ -32,12 +33,12 @@ export async function features(outDir: string, log = console.error): Promise<voi
   const stats = settings.map((s) => rows.map(({ u, r, frames }) => rowStats(frames, r.loop, s(u.sprite), GLOW_RAMPS)));
   for (const [key, label] of STATS) out.push(`| ${label} | ${stats.map((st) => (st.reduce((n, x) => n + x[key], 0) / st.length).toFixed(3)).join(' | ')} |`);
 
-  out.push('', '## Essential details per unit', '', 'Not shown / counted in every frame, and times lost from one frame to the next.', '', `| unit | ${CONFIGS.slice(0, 3).map((c) => c.name).join(' | ')} |`, '|---|---|---|---|');
+  out.push('', '## Essential details per unit', '', 'Not shown / counted in every frame, and times drawn differently from one frame to the next.', '', `| unit | ${CONFIGS.slice(0, 3).map((c) => c.name).join(' | ')} |`, '|---|---|---|---|');
   for (const u of units) {
     const cells = settings.slice(0, 3).map((s) => {
       const c = rows.filter((x) => x.u === u).map(({ r, frames }) => featureContinuity(frames, r.loop, s(u.sprite)));
-      const sum = (k: 'missing' | 'features' | 'lost') => c.reduce((n, x) => n + x[k], 0);
-      return sum('features') ? `${sum('missing')}/${sum('features')}, lost ${sum('lost')}×` : '–';
+      const sum = (k: 'missing' | 'features' | 'blinks') => c.reduce((n, x) => n + x[k], 0);
+      return sum('features') ? `${sum('missing')}/${sum('features')}, blinks ${sum('blinks')}×` : '–';
     });
     out.push(`| ${u.name} | ${cells.join(' | ')} |`);
   }

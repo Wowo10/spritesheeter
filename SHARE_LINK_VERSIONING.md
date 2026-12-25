@@ -1,15 +1,15 @@
 # Share-link versioning
 
-The defaults are now **Ridge downsampling + Gap Black outline, pinholes filled**. New share links are written as **v4**.
+The defaults are now **Ridge downsampling + Gap Black outline, pinholes filled**. New share links are written as **v5**.
 
-Older link formats are all still accepted: unversioned, v1, v2 and v3.
+Older link formats are all still accepted: unversioned and v1 to v4.
 
-- **Omitted settings take the current application defaults,** whichever version made the link.
+- **Omitted settings take the current application defaults,** whichever version made the link; except `materials` and `temporal`, see v5 below.
 - **Explicit settings are kept,** as long as their value is still supported.
 
 **Existing links may therefore render differently after this update.** A link that left the outline or the downsampling out, because they were at the old defaults (Inner, Classic), now opens with Ridge + Gap Black. Share links do not promise visual backward compatibility.
 
-Malformed versions and versions newer than v4 are refused with a clear message, never read as another version.
+Malformed versions and versions newer than v5 are refused with a clear message, never read as another version.
 
 The code is in [src/shareLink.ts](src/shareLink.ts) (formats, reading, writing, URL) and [src/settings.ts](src/settings.ts) (what a link carries: startup settings, choices, ranges). The defaults are `DEFAULT_SPRITE_SETTINGS` in [src/render/spriteRenderer.ts](src/render/spriteRenderer.ts). The tests are in [test/shareLink.test.ts](test/shareLink.test.ts), with real old links in [test/fixtures/shareLinks.ts](test/fixtures/shareLinks.ts).
 
@@ -40,8 +40,8 @@ The settings travel in the `s` query parameter.
 | `outline` | `gapBlack` | `none`, `inner`, `outer`, `colored`, `stableColored` |
 | `downsample` | `ridge` | `classic` |
 | `pinholes` | `fill` | `open` (only matters with `gapBlack`) |
-| `materials` | `classic` | `features`, `footprint` |
-| `temporal` | `off` | `coverage`, `coverage+shade` |
+| `materials` | `footprint` (`classic` for links before v5) | `classic`, `features` |
+| `temporal` | `coverage+shade` (`off` for links before v5) | `off`, `coverage` |
 
 The rest of `sprite` and the other settings keep their defaults. Every rendering mode is still available. The **gap black pinholes** control in the Sprite folder appears whenever the outline is Gap Black, which is now the case for a new project.
 
@@ -65,7 +65,7 @@ That difference is structural, not about appearance, so it stays.
 
 v2, v3 and v4 are read the same way. v3 and v4 mark which defaults were current when a link was written (Classic + Inner, then Ridge + Gap Black). That tells a reader which settings the writer left out, but it changes nothing in how the link opens.
 
-`materials` and `temporal` were added within v4. Their defaults render exactly as before they existed, so a link without them, of any version, is unaffected; an older build opening a link that has them skips them.
+**v5** is read as v4, with one difference: `materials` and `temporal` default to `footprint` and `coverage+shade`. A link from before v5 that leaves them out gets `classic` and `off`, which render exactly as before the settings existed, so it looks the same (`legacySampling` in shareLink.ts). This is the one exception to omitted settings taking the current defaults.
 
 There are no per-version defaults tables any more. The previous update kept frozen copies of the old defaults so old links looked as they did. That code is gone, along with the rule that kept Gap Black's pinholes open for old links.
 

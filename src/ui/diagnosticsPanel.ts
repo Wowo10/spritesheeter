@@ -80,6 +80,7 @@ const STAT_ROWS: [keyof RowStats, string, number][] = [
   ['features', 'essential details', 1],
   ['featuresMissing', 'of them not shown', 2],
   ['featuresLost', 'lost since prev frame', 2],
+  ['featuresBlinking', 'blinking since prev frame', 2],
 ];
 
 /**
@@ -250,9 +251,9 @@ export class DiagnosticsPanel {
       `mixed ${st.mixed} px · ${(st.lostSamples * 100).toFixed(1)}% of drawn samples were of a losing ramp`,
       d ? `vs frame ${prevIndex + 1}: +${d.appeared} −${d.disappeared} ~${d.recoloured} px` : 'first frame of a one-shot: nothing before it',
       frames.length > 1 ? `row average: ${r.changed.toFixed(1)} px changed per frame` : '',
-      `materials ${s.materials ?? 'classic'} · priority: grey most samples, cyan thin part, yellow outweighed, orange minimum footprint`,
+      `materials ${s.materials ?? 'classic'} · priority: grey most samples, cyan thin part, yellow outweighed, orange minimum footprint, purple cleared around an eye`,
       `essential details ${features.length} · not shown ${missing.length}${missing.length ? ` (at ${missing.map((g) => `${g.peak % f.width},${Math.floor(g.peak / f.width)}`).join(' ')}; red)` : ''}`,
-      `over the row: ${c.missing}/${c.features} not shown · lost ${c.lost}× and regained ${c.regained}× from one frame to the next`,
+      `over the row: ${c.missing}/${c.features} not shown · lost ${c.lost}× and regained ${c.regained}×, blinking ${c.blinks}×, from one frame to the next`,
       `vs classic materials, not held: +${dc.appeared} −${dc.disappeared} ~${dc.recoloured} px`,
     ].join('\n');
   }

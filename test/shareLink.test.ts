@@ -32,7 +32,18 @@ function preVersioningRead(text: string, start: SharedSettings): SharedSettings 
   return shared as unknown as SharedSettings;
 }
 
+/** What a link from before v5 opens over: the startup settings, sampled as sprites were then. */
+const before = () => {
+  const s = startup();
+  Object.assign(s.sprite, { materials: 'classic', temporal: 'off' });
+  return s;
+};
+
 describe('defaults', () => {
+  it('new projects keep eyes and hold frames', () => {
+    expect(startup().sprite).toMatchObject({ materials: 'footprint', temporal: 'coverage+shade' });
+  });
+
   it('new projects use Ridge + Gap Black, pinholes filled', () => {
     expect(startup().sprite).toMatchObject({ outline: 'gapBlack', downsample: 'ridge', pinholes: 'fill' });
   });
@@ -47,9 +58,9 @@ describe('defaults', () => {
 });
 
 describe('share link formats', () => {
-  it('writes new links as v4', () => {
-    expect(SHARE_VERSION).toBe(4);
-    expect(shareLinkSettings(startup(), startup())).toEqual({ v: 4, unit: { seed: 1 } });
+  it('writes new links as v5', () => {
+    expect(SHARE_VERSION).toBe(5);
+    expect(shareLinkSettings(startup(), startup())).toEqual({ v: 5, unit: { seed: 1 } });
   });
 
   it('reads every version from none to the current one', () => {
@@ -57,9 +68,9 @@ describe('share link formats', () => {
     for (const v of VERSIONS) expect(read(versioned(v, {})).format.version).toBe(v ?? null);
   });
 
-  it.each(VERSIONS)('v%s: what a link leaves out takes the current defaults', (v) => {
+  it.each(VERSIONS)('v%s: what a link leaves out takes the current defaults, but for how older ones are sampled', (v) => {
     const { settings } = read(versioned(v, {}));
-    expect(settings).toEqual(startup());
+    expect(settings).toEqual(v === 5 ? startup() : before());
     expect(settings.sprite).toMatchObject({ outline: 'gapBlack', downsample: 'ridge', pinholes: 'fill' });
   });
 
@@ -82,7 +93,7 @@ describe('legacy links', () => {
   const all = { UNVERSIONED, ...Object.fromEntries(Object.entries(V1).map(([k, v]) => [`v1 ${k}`, v])), ...Object.fromEntries(Object.entries(V2).map(([k, v]) => [`v2 ${k}`, v])) };
 
   it.each(Object.entries(all))('%s decodes as the pre-versioning decoder would over the current defaults', (_, text) => {
-    expect(readShareLink(text, startup()).settings).toEqual(preVersioningRead(text, startup()));
+    expect(readShareLink(text, startup()).settings).toEqual(preVersioningRead(text, before()));
   });
 
   it('takes the text as it is, and leaves the startup settings alone', () => {
@@ -99,7 +110,7 @@ describe('legacy links', () => {
     expect(settings.preset).toBe('mage');
     // not regenerated from the preset: as before, a link without v carries its unit itself
     expect(settings.unit).toEqual(startup().unit);
-    expect(settings.sprite).toEqual({ ...startup().sprite, outline: 'outer' });
+    expect(settings.sprite).toEqual({ ...before().sprite, outline: 'outer' });
     expect(settings.team).toBe('blue');
   });
 
@@ -120,18 +131,18 @@ describe('legacy links', () => {
 
   it('v1 unchanged keeps the Inner outline it spells out, with Ridge it predates', () => {
     // the link carries the swordsman the app used to open with
-    expect(readShareLink(V1.defaults, startup()).settings).toEqual({ ...startup(), preset: 'swordsman', unit: presetParams('humanoid', 'swordsman', 1), sprite: { ...startup().sprite, outline: 'inner' } });
+    expect(readShareLink(V1.defaults, startup()).settings).toEqual({ ...before(), preset: 'swordsman', unit: presetParams('humanoid', 'swordsman', 1), sprite: { ...before().sprite, outline: 'inner' } });
   });
 
-  it('v2 unchanged, which spells out nothing, opens with the current defaults: Ridge + Gap Black', () => {
-    expect(readShareLink(V2.defaults, startup()).settings).toEqual(startup());
+  it('v2 unchanged, which spells out nothing, opens with the current defaults, sampled as then', () => {
+    expect(readShareLink(V2.defaults, startup()).settings).toEqual(before());
   });
 
   it("v2: the preset's unit at the seed, and what the link changes", () => {
     const { format, settings } = readShareLink(V2.mage, startup());
     expect(format).toBe(FORMATS[2]);
     expect(settings.unit).toEqual(presetParams('humanoid', 'mage', 7));
-    expect(settings.sprite).toEqual({ ...startup().sprite, outline: 'outer' });
+    expect(settings.sprite).toEqual({ ...before().sprite, outline: 'outer' });
     expect(settings.team).toBe('green');
     expect(settings.portrait.zoom).toBe(1.5);
     expect(settings.exportAnims).toEqual({ ...startup().exportAnims, cast: true });
@@ -147,7 +158,7 @@ describe('legacy links', () => {
 
   it('v2 Gap Black now fills pinholes', () => {
     const { settings } = readShareLink(V2.gapBlackRidge, startup());
-    expect(settings.sprite).toEqual({ ...startup().sprite, outline: 'gapBlack', downsample: 'ridge', pinholes: 'fill' });
+    expect(settings.sprite).toEqual({ ...before().sprite, outline: 'gapBlack', downsample: 'ridge', pinholes: 'fill' });
     // it names no preset, so it gets the current default one
     expect(settings.unit).toEqual(presetParams('humanoid', 'villager', 3));
   });
@@ -209,7 +220,7 @@ describe('versions', () => {
 describe('malformed settings', () => {
   it('skips wrong types, values outside their choices or range and unknown fields, keeping the rest', () => {
     const { settings, skipped } = read({
-      v: 4,
+      v: 5,
       unit: { seed: 1, helmet: 'propellerHat', height: '2' },
       sprite: { outline: 'sparkly', downsample: 'classic', pinholes: 'maybe', frameSize: 33, pixelsPerUnit: 1e9, coverage: 0.5, thresholds: [0.1, 0.2, 7] },
       frames: { walk: 0, idle: 6, nope: 3 },
@@ -232,7 +243,7 @@ describe('malformed settings', () => {
 
   it('a malformed field in a legacy link is skipped just the same', () => {
     const { settings, skipped } = read({ sprite: { outline: 'inner', coverage: 2 } });
-    expect(settings.sprite).toEqual({ ...startup().sprite, outline: 'inner' });
+    expect(settings.sprite).toEqual({ ...before().sprite, outline: 'inner' });
     expect(skipped).toEqual(['sprite.coverage']);
   });
 });
@@ -286,7 +297,7 @@ describe('writing links', () => {
         s.sprite = { ...s.sprite, materials, temporal };
         expect(roundTrip(s).sprite).toEqual(s.sprite);
       }
-    expect(shareLinkSettings(startup(), startup())).toEqual({ v: 4, unit: { seed: 1 } });
+    expect(shareLinkSettings(startup(), startup())).toEqual({ v: 5, unit: { seed: 1 } });
   });
 
   it('older links, which know neither, are sampled and shaded as they were', () => {
@@ -309,17 +320,17 @@ describe('writing links', () => {
     const s = startup();
     s.sprite.outline = 'inner';
     s.sprite.downsample = 'classic';
-    expect(shareLinkSettings(s, startup())).toEqual({ v: 4, sprite: { outline: 'inner', downsample: 'classic' }, unit: { seed: 1 } });
+    expect(shareLinkSettings(s, startup())).toEqual({ v: 5, sprite: { outline: 'inner', downsample: 'classic' }, unit: { seed: 1 } });
     s.sprite.outline = 'gapBlack';
     s.sprite.pinholes = 'open';
-    expect(shareLinkSettings(s, startup())).toEqual({ v: 4, sprite: { downsample: 'classic', pinholes: 'open' }, unit: { seed: 1 } });
+    expect(shareLinkSettings(s, startup())).toEqual({ v: 5, sprite: { downsample: 'classic', pinholes: 'open' }, unit: { seed: 1 } });
   });
 
-  it('an old link opened and shared again opens the same as v4', () => {
+  it('an old link opened and shared again opens the same as v5', () => {
     for (const text of [UNVERSIONED, ...Object.values(V1), ...Object.values(V2)]) {
       const opened = readShareLink(text, startup()).settings;
       const again = shareLinkSettings(opened, startup());
-      expect(again.v).toBe(4);
+      expect(again.v).toBe(5);
       expect(readShareLink(encodeSettings(again), startup()).settings).toEqual(opened);
     }
   });

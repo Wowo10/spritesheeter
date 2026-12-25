@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { featureContinuity, featuresToRgba, frameFeatures, MISSING_RGB, priorityToRgba, rowStats, runnerUpToRgba, SHOWN_RGB, WHY_RGB } from '../src/render/diagnostics';
 import { featureMaterials, MIN_CONTRAST, rampContrast, Why } from '../src/render/features';
+import { Detail, FEATURE_ALPHA as MARK } from '../src/render/detail';
 import { MaterialLibrary } from '../src/render/materials';
 import { PALETTE, paletteIndex, rampIndex, type RampName } from '../src/render/palette';
-import { coverageMask, FEATURE_ALPHA as MARK, NO_RAMP, sampleFrame, shadePixels, type FrameSamples, type Materials, type PostprocessSettings } from '../src/render/postprocess';
+import { coverageMask, NO_RAMP, sampleFrame, shadePixels, shadeSequence, type FrameSamples, type Materials, type PostprocessSettings } from '../src/render/postprocess';
 import { randomPass, STEP as PASS_STEP } from './passes';
 
 const SS = 8;
@@ -18,18 +19,19 @@ interface Rect {
   /** 0-255, 255 nearest. */
   depth?: number;
   feature?: boolean;
+  detail?: Detail;
 }
 
 /** A square frame of rectangles, later ones over earlier ones, sampled as the renderer would. */
 function scene(size: number, rects: Rect[]): FrameSamples {
   const n = size * SS;
   const buf = new Uint8Array(n * n * 4);
-  for (const { ramp, at: [x0, y0, w, h], light = 0.7, depth = 128, feature = false } of rects) {
+  for (const { ramp, at: [x0, y0, w, h], light = 0.7, depth = 128, feature = false, detail = 0 } of rects) {
     for (let y = 0; y < n; y++) {
       for (let x = 0; x < n; x++) {
         const [px, py] = [(x + 0.5) / SS, (y + 0.5) / SS];
         if (px < x0 || px >= x0 + w || py < y0 || py >= y0 + h) continue;
-        buf.set([(ramp + 1) * STEP, Math.round(light * 255), depth, feature ? MARK : 255], ((n - 1 - y) * n + x) * 4);
+        buf.set([(ramp + 1) * STEP, Math.round(light * 255), depth, feature || detail ? MARK + detail : 255], ((n - 1 - y) * n + x) * 4);
       }
     }
   }
@@ -203,19 +205,82 @@ describe('materials: footprint', () => {
   });
 });
 
+describe('small eyes as one pixel each', () => {
+  const VENOM = rampIndex('venom');
+  const BONE = rampIndex('bone');
+  /** A skull as at 14 px/unit: dark sockets with a glow in each, a nose and teeth, its middle at (x, y). */
+  const skull = (x: number, y: number, eyes = 2.75): FrameSamples =>
+    scene(14, [
+      { ramp: BONE, at: [x - 3, y - 3, 6, 6] },
+      ...([[-1, Detail.EyeR], [1, Detail.EyeL]] as const).flatMap(([side, detail]): Rect[] => {
+        const cx = x + (side * eyes) / 2;
+        return [{ ramp: DARK, at: [cx - 0.75, y - 0.65, 1.5, 1.3], detail }, { ramp: VENOM, at: [cx - 0.6, y - 0.4, 1.2, 0.8], light: 0.8, detail }];
+      }),
+      { ramp: DARK, at: [x - 0.35, y + 0.7, 0.7, 0.7], detail: Detail.Mouth },
+      { ramp: DARK, at: [x - 1.6, y + 1.6, 3.2, 0.3], detail: Detail.Mouth },
+    ]);
+  const held: PostprocessSettings = { ...settings, materials: 'footprint', temporal: 'coverage+shade' };
+
+  it('draws a skull the same at every sub-pixel offset: two glows on one row, three apart, and a mark below', () => {
+    for (const ox of OFFSETS) {
+      for (const oy of OFFSETS) {
+        const f = skull(6.5 + ox, 6.5 + oy);
+        const [glow, dark] = [where(f, VENOM, 'footprint'), where(f, DARK, 'footprint')];
+        expect([glow.length, dark.length], `${ox}, ${oy}`).toEqual([2, 1]);
+        expect(glow[0][1]).toBe(glow[1][1]);
+        expect(glow[1][0] - glow[0][0]).toBe(3);
+        expect(dark[0][1]).toBeGreaterThan(glow[0][1]);
+      }
+    }
+  });
+
+  it('never blinks as the head bobs, where the classic vote does', () => {
+    const row = OFFSETS.map((o) => skull(6.5 + o, 6.5 + 0.5 * o));
+    expect(featureContinuity(row, true, settings).blinks).toBeGreaterThan(0);
+    expect(featureContinuity(row, true, held)).toMatchObject({ missing: 0, lost: 0, blinks: 0 });
+  });
+
+  it('keeps a glowing eye the same shade however its face is lit', () => {
+    for (const light of [0.76, 0.85, 0.87, 1]) {
+      const f = scene(10, [face, { ramp: VENOM, at: [4, 4, 1, 0.8], light, detail: Detail.EyeL }]);
+      for (const temporal of ['off', 'coverage+shade'] as const) expect(shadeSequence([f, f], { ...held, temporal }, true)[0].shaded.data[44]).toBe(paletteIndex(VENOM, 2));
+    }
+  });
+
+  it('keeps the eyes as far apart through a row when their distance wavers about a half', () => {
+    const row = [2.4, 2.6, 2.45, 2.55, 2.4].map((d) => skull(7, 7, d));
+    const gaps = shadeSequence(row, held, true).map((st) => {
+      const at = [...st.shaded.data.keys()].filter((i) => Math.floor((st.shaded.data[i] - 1) / 4) === VENOM);
+      return at[1] - at[0];
+    });
+    expect(new Set(gaps).size).toBe(1);
+  });
+
+  it('shows one eye where the face is seen from the side', () => {
+    const f = scene(10, [face, { ramp: VENOM, at: [8.6, 4, 0.4, 0.8], depth: 130, detail: Detail.EyeL }, { ramp: VENOM, at: [8.6, 2.8, 0.4, 0.8], depth: 127, detail: Detail.EyeR }]);
+    expect(where(f, VENOM, 'footprint')).toEqual([[8, 4]]);
+  });
+
+  it('leaves big eyes, as in a portrait, to the vote', () => {
+    const f = scene(12, [{ ramp: SKIN, at: [0, 0, 12, 12] }, { ramp: VENOM, at: [2, 4, 3, 3], detail: Detail.EyeR }]);
+    expect(where(f, VENOM, 'footprint')).toEqual(where(f, VENOM, 'classic'));
+    expect(where(f, VENOM, 'footprint').length).toBe(9);
+  });
+});
+
 describe('marking essential details', () => {
   const mats = new MaterialLibrary();
-  const marked = (m: ReturnType<typeof mats.get>) => m.uniforms.uFeature.value === 1;
+  const marked = (m: ReturnType<typeof mats.get>) => m.uniforms.uFeature.value >= 0;
 
   it('marks the parts asked for and every ramp that glows, under the same name', () => {
-    expect(marked(mats.feature('dark'))).toBe(true);
+    expect(mats.feature('dark', Detail.EyeR).uniforms.uFeature.value).toBe(Detail.EyeR);
     expect(marked(mats.get('dark'))).toBe(false);
     expect(marked(mats.get('arcane'))).toBe(true);
-    expect(mats.feature('dark').name).toBe('dark');
+    expect(mats.feature('dark', Detail.EyeL).name).toBe('dark');
   });
 
   it('recolours marked parts along with their ramp', () => {
-    const m = mats.feature('team');
+    const m = mats.feature('team', Detail.EyeL);
     mats.setRampColors('team', [[255, 0, 0], [255, 0, 0], [255, 0, 0], [255, 0, 0]]);
     expect(m.uniforms.uRamp.value[0].x).toBe(1);
   });
@@ -235,9 +300,9 @@ describe('feature diagnostics', () => {
     // lost by the classic vote where it straddles pixels, shown where it fills one
     const big = scene(10, [face, { ramp: DARK, at: [4, 4, 1, 1], feature: true }]);
     const row = [big, eyeAt(4.7)];
-    expect(featureContinuity(row, false, settings)).toEqual({ features: 2, missing: 1, lost: 1, regained: 0 });
-    expect(featureContinuity(row, true, settings)).toEqual({ features: 2, missing: 1, lost: 1, regained: 1 });
-    expect(featureContinuity(row, true, { ...settings, materials: 'footprint' })).toEqual({ features: 2, missing: 0, lost: 0, regained: 0 });
+    expect(featureContinuity(row, false, settings)).toEqual({ features: 2, missing: 1, lost: 1, regained: 0, blinks: 1 });
+    expect(featureContinuity(row, true, settings)).toEqual({ features: 2, missing: 1, lost: 1, regained: 1, blinks: 2 });
+    expect(featureContinuity(row, true, { ...settings, materials: 'footprint' })).toEqual({ features: 2, missing: 0, lost: 0, regained: 0, blinks: 0 });
     expect(rowStats(row, true, settings)).toMatchObject({ features: 1, featuresMissing: 0.5, featuresLost: 0.5 });
   });
 

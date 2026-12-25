@@ -18,6 +18,7 @@ import {
   Vector3,
 } from 'three';
 import { markSoft } from '../render/decay';
+import { Detail } from '../render/detail';
 import type { MaterialLibrary } from '../render/materials';
 import type { RampName } from '../render/palette';
 import { buildMoreEars, buildMoreFace, buildMoreHair, buildMoreHelmet, EAR_COVERING, FACE_COVERING, MOUTH_COVERING, newBrow } from './gear';
@@ -36,6 +37,9 @@ export function disposeTree(root: Object3D): void {
 }
 
 /** Small helper that creates meshes in a ramp material and parents them in one call. */
+/** The eye on a side of the face: 1 is the left (+X). */
+export const eyeOf = (side: number): Detail => (side > 0 ? Detail.EyeL : Detail.EyeR);
+
 export class PartBuilder {
   constructor(private readonly mats: MaterialLibrary) {}
 
@@ -47,9 +51,9 @@ export class PartBuilder {
     return m;
   }
 
-  /** Marks a part (an eye, a mask's eyeholes) as a detail that sampling should keep, however small; see features.ts. */
-  feature(mesh: Mesh): Mesh {
-    mesh.material = this.mats.feature((mesh.material as Material).name as RampName);
+  /** Marks a part as belonging to an eye (a socket, a glow, a mask's eyehole) or a skull's mouth, which sampling keeps however small; see features.ts. */
+  feature(detail: Detail, mesh: Mesh): Mesh {
+    mesh.material = this.mats.feature((mesh.material as Material).name as RampName, detail);
     return mesh;
   }
 
@@ -329,7 +333,7 @@ export function buildFace(b: PartBuilder, head: Object3D, fit: HeadFit, p: UnitP
   }
 
   if (p.face === 'eyepatch') {
-    b.feature(b.box(head, 'dark', [s * 0.26, s * 0.22, 0.03], [s * EYE_X, cy + s * EYE_Y, s / 2 + 0.025]));
+    b.feature(Detail.EyeL, b.box(head, 'dark', [s * 0.26, s * 0.22, 0.03], [s * EYE_X, cy + s * EYE_Y, s / 2 + 0.025]));
     // rising from the patch across the forehead to above the other ear
     b.box(head, 'dark', [s * 1.04, s * 0.06, s * 1.04], [0, cy + s * 0.13, 0], [0, 0, -20]);
   } else if (p.face === 'thirdEye') {
@@ -377,7 +381,7 @@ function buildFaceWear(b: PartBuilder, head: Object3D, fit: HeadFit, p: UnitPara
       for (const side of [1, -1]) {
         b.cylinder(head, 'bronze', s * 0.18, s * 0.14, [side * s * 0.24, eyeY, s / 2 + s * 0.07], [90, 0, 0]);
         // glass, lit when the eyes behind it glow
-        b.feature(b.cylinder(head, p.glowEyes ? p.magic : 'ghost', s * 0.12, 0.02, [side * s * 0.24, eyeY, s / 2 + s * 0.14 + 0.005], [90, 0, 0]));
+        b.feature(eyeOf(side), b.cylinder(head, p.glowEyes ? p.magic : 'ghost', s * 0.12, 0.02, [side * s * 0.24, eyeY, s / 2 + s * 0.14 + 0.005], [90, 0, 0]));
       }
       b.box(head, 'leather', [s * 1.04, s * 0.14, s * 1.04], [0, eyeY, 0]); // strap
       break;

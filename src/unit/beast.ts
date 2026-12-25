@@ -1,6 +1,7 @@
 import { CylinderGeometry, ExtrudeGeometry, Group, IcosahedronGeometry, Mesh, Object3D, Shape } from 'three';
 import { BEAST_JOINTS, type BeastJoint, type BeastPose } from '../anim/types';
 import type { DecayRecipe } from '../render/decay';
+import { Detail } from '../render/detail';
 import type { MaterialLibrary } from '../render/materials';
 import { METAL_RAMPS, type RampName } from '../render/palette';
 import { beastDims, SPIDER_SHIN, SPIDER_THIGH, type BeastDims, type BeastParams } from './beast-params';
@@ -82,7 +83,7 @@ export function buildBeast(p: BeastParams, mats: MaterialLibrary): Beast {
     if (p.snoutLength >= 1.4) b.box(head, 'bone', [h * 0.62, h * 0.06, snout * 0.85], [0, -h * 0.36, snoutZ + snout * 0.55]); // teeth
   }
   for (const [, side] of SIDES) {
-    b.feature(b.box(head, p.glowEyes ? p.magic : 'dark', [h * 0.2, h * 0.14, h * 0.06], [side * h * 0.28, h * 0.12, h * 0.85]));
+    b.feature(side > 0 ? Detail.BeastEyeL : Detail.BeastEyeR, b.box(head, p.glowEyes ? p.magic : 'dark', [h * 0.2, h * 0.14, h * 0.06], [side * h * 0.28, h * 0.12, h * 0.85]));
   }
 
   link(head, jaw, [0, -h * 0.36, h * 0.5]);
@@ -212,7 +213,7 @@ function buildSpider(
   b.box(head, p.hide, [h, h * 0.8, h * 0.7], [0, 0, h * 0.25]);
   const eye = p.glowEyes ? p.magic : 'bone';
   for (const [, side] of SIDES) {
-    b.feature(b.box(head, eye, [h * 0.2, h * 0.18, h * 0.08], [side * h * 0.15, h * 0.1, h * 0.62]));
+    b.feature(side > 0 ? Detail.BeastEyeL : Detail.BeastEyeR, b.box(head, eye, [h * 0.2, h * 0.18, h * 0.08], [side * h * 0.15, h * 0.1, h * 0.62]));
     b.box(head, eye, [h * 0.12, h * 0.1, h * 0.08], [side * h * 0.38, h * 0.22, h * 0.6]);
     b.box(head, eye, [h * 0.1, h * 0.08, h * 0.08], [side * h * 0.2, h * 0.34, h * 0.56]);
   }

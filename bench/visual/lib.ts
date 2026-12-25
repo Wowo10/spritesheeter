@@ -59,8 +59,8 @@ export function loadUnit(outDir: string, name: string): Unit {
   const d = JSON.parse(readFileSync(`${outDir}/samples/${name}.json`, 'utf8'));
   const layer = (l: RampLayer): RampLayer => ({ ramp: Uint8Array.from(l.ramp), count: Uint8Array.from(l.count), light: Uint16Array.from(l.light), depth: Uint8Array.from(l.depth) });
   const fix = (f: FrameSamples): FrameSamples => {
-    if (!f.runners) throw new Error(`${name}: captured before the runner-up materials were kept; capture it again (without --skip-capture)`);
-    return { ...f, ...layer(f), covered: Uint8Array.from(f.covered), runners: f.runners.map(layer), feature: layer(f.feature) };
+    if (!f.details) throw new Error(`${name}: captured before the runner-up materials and the details were kept; capture it again (without --skip-capture)`);
+    return { ...f, ...layer(f), covered: Uint8Array.from(f.covered), runners: f.runners.map(layer), feature: layer(f.feature), detail: Uint8Array.from(f.detail), detailCount: Uint8Array.from(f.detailCount) };
   };
   d.rows = d.rows.map((r: Row) => ({ ...r, frames: Object.fromEntries(Object.entries(r.frames).map(([k, fs]) => [k, fs.map(fix)])) }));
   return d;

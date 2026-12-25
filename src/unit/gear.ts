@@ -2,7 +2,7 @@ import { CylinderGeometry, Euler, ExtrudeGeometry, Group, Object3D, Shape, Spher
 import { markSoft } from '../render/decay';
 import type { RampName } from '../render/palette';
 import type { BodyDims, Face, HairStyle, Helmet, UnitParams } from './params';
-import { buildHair, buildOpenHelm, HELM_RADIUS, type HeadFit, type PartBuilder } from './parts';
+import { buildHair, buildOpenHelm, HELM_RADIUS, eyeOf, type HeadFit, type PartBuilder } from './parts';
 
 type V3 = [number, number, number];
 const DEG = Math.PI / 180;
@@ -143,7 +143,7 @@ export function buildMoreHelmet(b: PartBuilder, head: Object3D, kind: Helmet, fi
       // a beast's skull worn over the top of the head, the face showing under its jaw
       b.box(head, 'bone', [s * 1.15, s * 0.62, s * 1.24], [0, cy + s * 0.4, 0]);
       const sockets = p.glowEyes ? p.magic : 'dark';
-      for (const side of SIDES) b.feature(b.box(head, sockets, [s * 0.26, s * 0.2, s * 0.03], [side * s * 0.24, cy + s * 0.42, s * 0.62]));
+      for (const side of SIDES) b.feature(eyeOf(side), b.box(head, sockets, [s * 0.26, s * 0.2, s * 0.03], [side * s * 0.24, cy + s * 0.42, s * 0.62]));
       b.box(head, 'dark', [s * 0.12, s * 0.12, s * 0.03], [0, cy + s * 0.26, s * 0.62]);
       b.box(head, 'bone', [s * 0.85, s * 0.08, s * 0.05], [0, cy + s * 0.12, s * 0.62]);
       hair(true);
@@ -259,7 +259,7 @@ export function buildMoreHelmet(b: PartBuilder, head: Object3D, kind: Helmet, fi
     case 'executionerHood':
       b.box(head, p.cloth, [s * 1.18, s * 1.15, s * 1.18], [0, cy + s * 0.04, 0]);
       b.cone(head, p.cloth, s * 0.6, s * 0.55, [0, cy + s * 0.88, -s * 0.05]);
-      for (const side of SIDES) b.feature(b.box(head, p.glowEyes ? p.magic : 'dark', [s * 0.24, s * 0.14, s * 0.03], [side * s * 0.24, cy + s * 0.06, s * 0.6]));
+      for (const side of SIDES) b.feature(eyeOf(side), b.box(head, p.glowEyes ? p.magic : 'dark', [s * 0.24, s * 0.14, s * 0.03], [side * s * 0.24, cy + s * 0.06, s * 0.6]));
       break;
     case 'executionerCap':
       // a close black cap: the crown, flaps over the ears and a drop at the nape, the face left bare
@@ -514,7 +514,7 @@ export function buildMoreFace(b: PartBuilder, head: Object3D, fit: HeadFit, p: U
   const eyes = p.glowEyes ? p.magic : 'dark';
   const plate = (ramp: RampName, size: V3, y = cy) => b.box(head, ramp, size, [0, y, front + size[2] / 2]);
   const holes = (ramp: RampName, z: number) => {
-    for (const side of SIDES) b.feature(b.box(head, ramp, [s * 0.22, s * 0.16, 0.02], [side * eyeX, eyeY, z]));
+    for (const side of SIDES) b.feature(eyeOf(side), b.box(head, ramp, [s * 0.22, s * 0.16, 0.02], [side * eyeX, eyeY, z]));
   };
   const ring = (ramp: RampName, r: number, pos: V3, rot?: V3) => b.mesh(head, new TorusGeometry(r, s * 0.05, 4, 8), ramp, pos, rot);
   switch (p.face) {
@@ -532,7 +532,7 @@ export function buildMoreFace(b: PartBuilder, head: Object3D, fit: HeadFit, p: U
       break;
     case 'dominoMask':
       plate('dark', [s * 0.95, s * 0.24, s * 0.04], eyeY);
-      for (const side of SIDES) b.feature(b.box(head, p.glowEyes ? p.magic : p.skin, [s * 0.12, s * 0.09, 0.02], [side * eyeX, eyeY, front + s * 0.05]));
+      for (const side of SIDES) b.feature(eyeOf(side), b.box(head, p.glowEyes ? p.magic : p.skin, [s * 0.12, s * 0.09, 0.02], [side * eyeX, eyeY, front + s * 0.05]));
       break;
     case 'oniMask':
       plate('red', [s * 1.06, s * 1.0, s * 0.07]);
@@ -551,7 +551,7 @@ export function buildMoreFace(b: PartBuilder, head: Object3D, fit: HeadFit, p: U
     case 'gasMask':
       b.box(head, 'leather', [s * 1.04, s * 0.55, s * 1.04], [0, cy - s * 0.2, 0]);
       b.cylinder(head, 'fur', s * 0.16, s * 0.22, [0, cy - s * 0.3, front + s * 0.12], [90, 0, 0]);
-      for (const side of SIDES) b.feature(b.cylinder(head, p.glowEyes ? p.magic : 'ghost', s * 0.13, s * 0.08, [side * eyeX, eyeY, front + s * 0.04], [90, 0, 0]));
+      for (const side of SIDES) b.feature(eyeOf(side), b.cylinder(head, p.glowEyes ? p.magic : 'ghost', s * 0.13, s * 0.08, [side * eyeX, eyeY, front + s * 0.04], [90, 0, 0]));
       b.box(head, 'leather', [s * 1.04, s * 0.12, s * 1.04], [0, eyeY, 0]);
       break;
     case 'beakMask':
@@ -573,7 +573,7 @@ export function buildMoreFace(b: PartBuilder, head: Object3D, fit: HeadFit, p: U
     case 'plagueMask':
       // a pale mask with dark round goggles and a long curved beak
       plate('bone', [s * 1.04, s * 0.8, s * 0.1], cy - s * 0.05);
-      for (const side of SIDES) b.feature(b.box(head, 'dark', [s * 0.24, s * 0.2, s * 0.06], [side * eyeX, eyeY + s * 0.03, front + s * 0.12]));
+      for (const side of SIDES) b.feature(eyeOf(side), b.box(head, 'dark', [s * 0.24, s * 0.2, s * 0.06], [side * eyeX, eyeY + s * 0.03, front + s * 0.12]));
       b.cone(head, 'bone', s * 0.2, s * 0.7, [0, cy - s * 0.27, s * 0.88], [110, 0, 0]);
       break;
     case 'bandages':

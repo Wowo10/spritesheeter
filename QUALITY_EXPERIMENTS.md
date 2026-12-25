@@ -422,3 +422,25 @@ Paired with ridge coverage it gives thin parts that stay 1 px and limbs that sta
 
 - **`stableColored`** answers the question of determining the colour once per material: it can be, as a palette-sized table, and that removes the lit/shadow switch (−43% outline recolours, half of colored's extra flicker). But a per-material colour still flickers more than black as parts overlap, and it loses the silhouette on dark ground. Keep it, like colored, as an opt-in style for softer, non-RTS looks.
 - **Defaults are unchanged.** If `gapBlack` (with ridge) is made the default later, links that relied on the old default will render differently; that is the same consideration as in Part 1.
+
+# Part 3: feature-aware materials and holding between frames
+
+Two opt-in settings, both off by default: **materials** (`classic`, `features`, `footprint`) and **temporal** (`off`, `coverage`, `coverage+shade`; "hold between frames" in the menu). What they do is in [README.md](README.md) and at the top of [src/render/features.ts](src/render/features.ts).
+
+- **Classic is unchanged.** 225 frames rendered by the previous commit and by this one gave the same samples, and the same pixels in every downsample and outline combination.
+- **Method:** `npm run bench:visual`, step 4: 19 units, 915 frames, Ridge + Gap Black, averages per frame.
+
+| | classic | features | footprint | footprint + `coverage+shade` | classic + `coverage+shade` |
+|---|---|---|---|---|---|
+| drawn px | 163.7 | 163.7 | 163.7 | 164.3 | 164.3 |
+| px alone in their ramp | 1.71 | 1.30 | 1.35 | 1.36 | 1.74 |
+| essential details not shown, of 0.263 | 0.120 | 0.031 | 0.001 | 0.001 | 0.120 |
+| essential details lost since the frame before | 0.022 | 0.015 | 0.001 | 0.001 | 0.022 |
+| px changing per frame | 113.1 | 114.4 | 114.5 | 96.7 | 95.2 |
+| shading, ms per frame | 0.08 | 0.25 | 0.25 | 0.48 | 0.12 |
+
+- **Eyes:** classic drops 46% of the essential details big enough to see; `footprint` drops one in the whole set, a glow mostly outside the silhouette.
+- **No speckle:** lone pixels go down, since joined-up straps replace fragments. The silhouette doesn't change with `materials` alone.
+- **Holding** cuts changing pixels by about 15%. `materials` on its own adds about 1%.
+- **Cost:** gathering also does more work whatever the settings, 0.30 ms against 0.20 for a 32 px frame and 18.6 against 12.6 for a 256 px one, once per render.
+- **Limits:** loaded models have no marked eyes, so only their thin parts and ramps that glow are favoured. A detail in the same ramp as what's around it can't be told apart in the sprite, whatever its priority.

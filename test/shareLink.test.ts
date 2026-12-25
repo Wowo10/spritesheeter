@@ -103,13 +103,13 @@ describe('legacy links', () => {
     expect(settings.team).toBe('blue');
   });
 
-  it("v1: everything as the link has it; what it predates (downsample, pinholes) at today's defaults", () => {
+  it("v1: everything as the link has it; what it predates (downsample, pinholes, materials, temporal) at today's defaults", () => {
     const { format, settings } = readShareLink(V1.archer, startup());
     expect(format).toBe(FORMATS[1]);
     const link = decodeSettings(V1.archer) as Record<string, Record<string, unknown>>;
     expect(settings.preset).toBe('archer');
     expect(settings.unit).toEqual({ ...startup().unit, ...link.unit });
-    expect(settings.sprite).toEqual({ ...link.sprite, downsample: 'ridge', pinholes: 'fill' });
+    expect(settings.sprite).toEqual({ ...link.sprite, downsample: 'ridge', pinholes: 'fill', materials: 'classic', temporal: 'off' });
     expect(settings.lighting).toEqual(link.lighting);
     expect(settings.previewAnim).toBe('attack');
     expect(settings.team).toBe('blue');
@@ -277,6 +277,22 @@ describe('writing links', () => {
     const s = startup();
     s.unit = { ...presetParams('humanoid', 'swordsman', 11), helmet: 'hood', height: 1.2 } as SharedSettings['unit'];
     expect(roundTrip(s)).toEqual(s);
+  });
+
+  it('round-trips every materials and temporal, and leaves them out at the defaults', () => {
+    for (const materials of ['classic', 'features', 'footprint'] as const)
+      for (const temporal of ['off', 'coverage', 'coverage+shade'] as const) {
+        const s = startup();
+        s.sprite = { ...s.sprite, materials, temporal };
+        expect(roundTrip(s).sprite).toEqual(s.sprite);
+      }
+    expect(shareLinkSettings(startup(), startup())).toEqual({ v: 4, unit: { seed: 1 } });
+  });
+
+  it('older links, which know neither, are sampled and shaded as they were', () => {
+    for (const link of [V1.defaults, V1.archer, ...Object.values(V2), UNVERSIONED]) {
+      expect(readShareLink(link, startup()).settings.sprite).toMatchObject({ materials: 'classic', temporal: 'off' });
+    }
   });
 
   it('round-trips every outline, downsample and pinholes', () => {

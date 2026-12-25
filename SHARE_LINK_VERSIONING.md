@@ -28,7 +28,7 @@ The settings travel in the `s` query parameter.
 | `unit` / `beast` / `mounted` / `vehicle` / `building` / `obstacle` | the kind's own parameters (`unit` for humanoids), with `seed` |
 | `frames` | frames per animation row |
 | `decayHold` | seconds per decay stage |
-| `sprite` | `frameSize`, `pixelsPerUnit`, `elevation`, `anchorY`, `supersample`, `coverage`, `thresholds`, `outline`, `downsample`, `pinholes` |
+| `sprite` | `frameSize`, `pixelsPerUnit`, `elevation`, `anchorY`, `supersample`, `coverage`, `thresholds`, `outline`, `downsample`, `pinholes`, `materials`, `temporal` |
 | `lighting` | `ambient`, `diffuse`, `azimuth`, `elevation`, `fill` |
 | `portrait` | `size`, `zoom`, `turn`, `elevation`, `frames`, `background`, `border` |
 | `previewAnim`, `exportAnims`, `teamMask`, `team` | preview row, exported rows, team mask export, team colour |
@@ -40,6 +40,8 @@ The settings travel in the `s` query parameter.
 | `outline` | `gapBlack` | `none`, `inner`, `outer`, `colored`, `stableColored` |
 | `downsample` | `ridge` | `classic` |
 | `pinholes` | `fill` | `open` (only matters with `gapBlack`) |
+| `materials` | `classic` | `features`, `footprint` |
+| `temporal` | `off` | `coverage`, `coverage+shade` |
 
 The rest of `sprite` and the other settings keep their defaults. Every rendering mode is still available. The **gap black pinholes** control in the Sprite folder appears whenever the outline is Gap Black, which is now the case for a new project.
 
@@ -62,6 +64,8 @@ The versions now differ only in how the unit travels:
 That difference is structural, not about appearance, so it stays.
 
 v2, v3 and v4 are read the same way. v3 and v4 mark which defaults were current when a link was written (Classic + Inner, then Ridge + Gap Black). That tells a reader which settings the writer left out, but it changes nothing in how the link opens.
+
+`materials` and `temporal` were added within v4. Their defaults render exactly as before they existed, so a link without them, of any version, is unaffected; an older build opening a link that has them skips them.
 
 There are no per-version defaults tables any more. The previous update kept frozen copies of the old defaults so old links looked as they did. That code is gone, along with the rule that kept Gap Black's pinholes open for old links.
 

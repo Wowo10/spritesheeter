@@ -1,10 +1,10 @@
 import type GUI from 'lil-gui';
 import { indexedToRgba } from '../export/packer';
-import { COMPARISONS, compactRaw, coverageToRgba, diffToRgba, edgeContrast, frameDiff, frameStats, purityToRgba, rampToRgba, rawToRgba, rowStats, type RawFrame, type RowStats } from '../render/diagnostics';
+import { COMPARISONS, compactRaw, coverageToRgba, diffToRgba, edgeContrast, featureContinuity, featuresToRgba, frameDiff, frameFeatures, frameStats, priorityToRgba, purityToRgba, rampToRgba, rawToRgba, rowStats, runnerUpToRgba, type RawFrame, type RowStats } from '../render/diagnostics';
 import { ID_STEP } from '../render/materials';
 import type { RGB } from '../render/palette';
 import { minCovered, type FrameSamples, type IndexedFrame, type PostprocessSettings } from '../render/postprocess';
-import { DIRECTIONS, GLOW_RAMPS, shadeSprite, shadeSpriteStages, type Direction } from '../render/spriteRenderer';
+import { DIRECTIONS, GLOW_RAMPS, shadeSpriteSequence, type Direction } from '../render/spriteRenderer';
 
 /** A row as rendered, before it's shaded. */
 export interface DiagnosticsRow {
@@ -46,7 +46,7 @@ export const SHIFTED = 'shifted';
 
 type Mode = 'stages' | 'compare' | typeof SHIFTED;
 
-const STAGES = ['supersampled', 'coverage', 'ramp', 'ramp purity', 'shaded', 'outlined', 'final', 'Δ prev frame'] as const;
+const STAGES = ['supersampled', 'coverage', 'ramp', 'ramp purity', 'shaded', 'outlined', 'final', 'Δ prev frame', 'runner-up ramp', 'priority', 'essentials', 'Δ classic'] as const;
 type Stage = (typeof STAGES)[number];
 
 /** What the compare view draws the sprites over: outlines read differently on each. */
@@ -76,6 +76,10 @@ const STAT_ROWS: [keyof RowStats, string, number][] = [
   ['disappeared', 'px disappearing per frame', 1],
   ['changed', 'px changing per frame', 1],
   ['outlineRecoloured', 'outline px recoloured/frame', 1],
+  ['lone', 'px alone in their ramp', 1],
+  ['features', 'essential details', 1],
+  ['featuresMissing', 'of them not shown', 2],
+  ['featuresLost', 'lost since prev frame', 2],
 ];
 
 /**
@@ -210,11 +214,12 @@ export class DiagnosticsPanel {
     const palette = this.src.palette();
     const i = Math.min(this.view.frame, frames.length - 1);
     const f = frames[i];
-    const finals = frames.map((g) => shadeSprite(g, s));
-    const stages = shadeSpriteStages(f, s);
+    const shaded = shadeSpriteSequence(frames, s, row.loop);
+    const stages = shaded[i];
+    const classic = shadeSpriteSequence(frames, { ...s, materials: 'classic', temporal: 'off' }, row.loop)[i].final;
     // a loop's first frame follows its last; a one-shot's has nothing before it
     const prevIndex = i > 0 ? i - 1 : row.loop && frames.length > 1 ? frames.length - 1 : -1;
-    const prev = prevIndex >= 0 ? finals[prevIndex] : null;
+    const prev = prevIndex >= 0 ? shaded[prevIndex].final : null;
 
     const raw = this.raws.get(f);
     put(this.canvases.get('supersampled')!, raw ? rawToRgba(raw, s.thresholds, palette) : null, raw?.width ?? 1, raw?.height ?? 1);
@@ -226,17 +231,29 @@ export class DiagnosticsPanel {
     putFrame(this.canvases.get('outlined')!, stages.outlined, palette);
     putFrame(this.canvases.get('final')!, stages.final, palette);
     put(this.canvases.get('Δ prev frame')!, prev ? diffToRgba(stages.final, prev, palette) : null, f.width, f.height);
+    put(this.canvases.get('runner-up ramp')!, runnerUpToRgba(f, palette), f.width, f.height);
+    put(this.canvases.get('priority')!, priorityToRgba(f, s), f.width, f.height);
+    put(this.canvases.get('essentials')!, featuresToRgba(f, s), f.width, f.height);
+    put(this.canvases.get('Δ classic')!, diffToRgba(stages.final, classic, palette), f.width, f.height);
 
     this.title.textContent = `${row.name} · ${this.view.direction} · frame ${i + 1}/${frames.length}`;
     const st = frameStats(f, s);
     const d = prev && frameDiff(prev, stages.final);
     const r = rowStats(frames, row.loop, s, GLOW_RAMPS);
+    const features = frameFeatures(f, s);
+    const missing = features.filter((g) => !g.shown);
+    const c = featureContinuity(frames, row.loop, s);
+    const dc = frameDiff(classic, stages.final);
     this.stats.textContent = [
       `min coverage ${minCovered(f.ss, s.coverage)}/${f.ss * f.ss} samples · ${s.downsample ?? 'classic'} · opacity ${f.opacity} · dither phase ${f.phase}`,
       `touched ${st.touched} px · drawn ${st.opaque} · dropped ${st.dropped} (pink) · under the threshold but drawn: cyan`,
       `mixed ${st.mixed} px · ${(st.lostSamples * 100).toFixed(1)}% of drawn samples were of a losing ramp`,
       d ? `vs frame ${prevIndex + 1}: +${d.appeared} −${d.disappeared} ~${d.recoloured} px` : 'first frame of a one-shot: nothing before it',
       frames.length > 1 ? `row average: ${r.changed.toFixed(1)} px changed per frame` : '',
+      `materials ${s.materials ?? 'classic'} · priority: grey most samples, cyan thin part, yellow outweighed, orange minimum footprint`,
+      `essential details ${features.length} · not shown ${missing.length}${missing.length ? ` (at ${missing.map((g) => `${g.peak % f.width},${Math.floor(g.peak / f.width)}`).join(' ')}; red)` : ''}`,
+      `over the row: ${c.missing}/${c.features} not shown · lost ${c.lost}× and regained ${c.regained}× from one frame to the next`,
+      `vs classic materials, not held: +${dc.appeared} −${dc.disappeared} ~${dc.recoloured} px`,
     ].join('\n');
   }
 
@@ -256,10 +273,11 @@ export class DiagnosticsPanel {
       this.compare.append(head);
     }
     const contrast = compared.map(() => ({ contrast: 0, lost: 0 }));
-    for (const f of frames) {
-      compared.forEach((c, k) => {
+    const shaded = compared.map((c) => shadeSpriteSequence(frames, { ...s, ...c }, row.loop));
+    for (const i of frames.keys()) {
+      compared.forEach((_, k) => {
         const canvas = document.createElement('canvas');
-        const final = shadeSprite(f, { ...s, ...c });
+        const { final } = shaded[k][i];
         putFrame(canvas, final, palette);
         if (ground) {
           const e = edgeContrast(final, palette, ground);

@@ -196,7 +196,7 @@ export function buildHumanoid(p: UnitParams, mats: MaterialLibrary): Humanoid {
   buildHorns(b, joints.head, { size: head, centerY: headCenter }, p);
   if (skeleton) {
     // eye sockets, a nose hole and a row of teeth
-    for (const side of [1, -1]) b.box(joints.head, 'dark', [head * 0.26, head * 0.22, 0.02], [side * head * 0.22, headCenter + head * 0.05, head / 2 + 0.005]);
+    for (const side of [1, -1]) b.feature(b.box(joints.head, 'dark', [head * 0.26, head * 0.22, 0.02], [side * head * 0.22, headCenter + head * 0.05, head / 2 + 0.005]));
     b.box(joints.head, 'dark', [head * 0.12, head * 0.14, 0.02], [0, headCenter - head * 0.14, head / 2 + 0.005]);
     b.box(joints.head, 'dark', [head * 0.55, head * 0.05, 0.02], [0, headCenter - head * 0.33, head / 2 + 0.005]);
   }
@@ -205,7 +205,7 @@ export function buildHumanoid(p: UnitParams, mats: MaterialLibrary): Humanoid {
   }
   if (p.body === 'golem') b.box(joints.head, p.magic, [head * 0.04, head * 0.4, 0.02], [-head * 0.3, headCenter + head * 0.2, head / 2 + 0.01], [0, 0, 20]);
   if (p.glowEyes) {
-    for (const side of [1, -1]) b.box(joints.head, p.magic, [head * 0.2, head * 0.13, 0.03], [side * head * 0.22, headCenter + head * 0.05, head / 2 + 0.01]);
+    for (const side of [1, -1]) b.feature(b.box(joints.head, p.magic, [head * 0.2, head * 0.13, 0.03], [side * head * 0.22, headCenter + head * 0.05, head / 2 + 0.01]));
   }
 
   /** Upper arm, forearm and fist; a skeleton's bare bones are thin, a golem's fists huge. */

@@ -3,8 +3,9 @@
  * was gathered (FrameSamples) and, when it was kept, the supersampled pass itself. Nothing here
  * changes what's exported; it only draws and counts.
  */
-import { OUTLINE_INDEX, paletteIndex, RAMP_NAMES, type RGB } from './palette';
-import { coverageMask, minCovered, NO_RAMP, shadeStages, type Downsample, type FrameSamples, type IndexedFrame, type Outline, type PostprocessSettings, type ShadeStages } from './postprocess';
+import { around, featureMass, MIN_FOOTPRINT, Why, featureMaterials, showsFeature, type ShownMaterials } from './features';
+import { OUTLINE_INDEX, paletteIndex, RAMP_NAMES, SHADES, type RGB } from './palette';
+import { coverageMask, minCovered, NO_RAMP, shadeSequence, type Downsample, type FrameSamples, type IndexedFrame, type Materials, type Outline, type PostprocessSettings, type ShadeStages, type Temporal } from './postprocess';
 
 const RAMP_COUNT = RAMP_NAMES.length;
 
@@ -108,6 +109,123 @@ export function purityToRgba(f: FrameSamples): Uint8ClampedArray {
   return data;
 }
 
+/** The runner-up ramp of each pixel with more than one, brighter the closer it came to the ramp with the most samples. */
+export function runnerUpToRgba(f: FrameSamples, palette: RGB[]): Uint8ClampedArray {
+  const { data, put } = rgba(f.width * f.height);
+  const [second] = f.runners;
+  for (let i = 0; i < f.ramp.length; i++) {
+    if (f.covered[i] === 0) continue;
+    if (second.ramp[i] === NO_RAMP) put(i, [24, 24, 24]);
+    else put(i, palette[paletteIndex(second.ramp[i], 2)].map((c) => c * (0.35 + (0.65 * second.count[i]) / f.count[i])));
+  }
+  return data;
+}
+
+/** What each pixel shows with these settings, given which are opaque: the samples' own dominant ramps, or the feature-aware choice. */
+function shownMaterials(f: FrameSamples, opaque: Uint8Array, settings: Pick<PostprocessSettings, 'materials'>): Pick<ShownMaterials, 'ramp' | 'count' | 'why'> {
+  if (settings.materials && settings.materials !== 'classic') return featureMaterials(f, opaque, settings.materials === 'footprint');
+  return { ramp: f.ramp, count: f.count, why: new Uint8Array(f.ramp.length) };
+}
+
+/** Why a drawn pixel shows another ramp than the one with the most samples, as priorityToRgba draws it. */
+export const WHY_RGB: Record<number, RGB> = { [Why.Thin]: [40, 220, 255], [Why.Weight]: [250, 210, 60], [Why.Footprint]: [255, 130, 30] };
+/** Essential details that show, and those that don't. */
+export const SHOWN_RGB: RGB = [80, 230, 80];
+export const MISSING_RGB: RGB = [240, 60, 60];
+
+type FeatureSettings = Pick<PostprocessSettings, 'coverage' | 'downsample' | 'materials'>;
+
+/** Which rule gave each drawn pixel its ramp: grey for the most samples, else its WHY_RGB. */
+export function priorityToRgba(f: FrameSamples, settings: FeatureSettings): Uint8ClampedArray {
+  const { data, put } = rgba(f.width * f.height);
+  const opaque = coverageMask(f, settings);
+  const { why } = shownMaterials(f, opaque, settings);
+  for (let i = 0; i < why.length; i++) if (opaque[i]) put(i, WHY_RGB[why[i]] ?? [70, 70, 70]);
+  return data;
+}
+
+/** An essential detail as sampled: a patch of neighbouring pixels (diagonals included) with samples of it, all of one ramp. */
+export interface Feature {
+  ramp: number;
+  pixels: number[];
+  /** The pixel with the most of it. */
+  peak: number;
+  /** Whether any drawn pixel shows it. */
+  shown: boolean;
+}
+
+/** The essential details of a frame big enough to see (as `footprint` has it), and whether they show with these settings. `drawn` is which pixels are opaque, if it's known. */
+export function frameFeatures(f: FrameSamples, settings: FeatureSettings, drawn = coverageMask(f, settings)): Feature[] {
+  const { width: w, height: h, feature } = f;
+  const shown = shownMaterials(f, drawn, settings);
+  const seen = new Uint8Array(w * h);
+  const out: Feature[] = [];
+  for (let i = 0; i < seen.length; i++) {
+    if (!feature.count[i] || seen[i]) continue;
+    const pixels = [i];
+    seen[i] = 1;
+    for (let k = 0; k < pixels.length; k++) {
+      around(pixels[k], w, h, (q) => {
+        if (seen[q] || feature.ramp[q] !== feature.ramp[i]) return;
+        seen[q] = 1;
+        pixels.push(q);
+      });
+    }
+    const peak = pixels.reduce((a, b) => (feature.count[b] > feature.count[a] ? b : a));
+    if (featureMass(f, peak) < MIN_FOOTPRINT * f.ss * f.ss) continue;
+    out.push({ ramp: feature.ramp[i], pixels, peak, shown: pixels.some((p) => showsFeature(f, shown, drawn, p)) });
+  }
+  return out;
+}
+
+/** The essential details: green where they show, red where they don't, brighter the more of the pixel they cover, over the drawn pixels in grey. */
+export function featuresToRgba(f: FrameSamples, settings: FeatureSettings): Uint8ClampedArray {
+  const { data, put } = rgba(f.width * f.height);
+  const drawn = coverageMask(f, settings);
+  drawn.forEach((d, i) => d && put(i, [70, 70, 70]));
+  for (const { pixels, shown } of frameFeatures(f, settings, drawn)) {
+    for (const p of pixels) put(p, (shown ? SHOWN_RGB : MISSING_RGB).map((c) => c * (0.4 + (0.6 * f.feature.count[p]) / (f.ss * f.ss))));
+  }
+  return data;
+}
+
+/** How steadily a row's essential details show, totalled over its frames. */
+export interface FeatureContinuity {
+  /** Essential details big enough to see, counted in every frame. */
+  features: number;
+  /** Of those, how many no pixel shows. */
+  missing: number;
+  /** Times one that showed is there in the next frame, but doesn't show. */
+  lost: number;
+  /** Times one that didn't show does in the next. */
+  regained: number;
+}
+
+/** A detail is the same one in the next frame if its ramp is, and its peak is at most this many pixels away. */
+const FEATURE_REACH = 2;
+
+/** Matches the essential details of each frame to those of the one before (wrapping for loops). `drawn` is which pixels of each frame are opaque, if it's known. */
+export function featureContinuity(frames: readonly FrameSamples[], loop: boolean, settings: FeatureSettings, drawn?: readonly Uint8Array[]): FeatureContinuity {
+  const all = frames.map((f, k) => frameFeatures(f, settings, drawn?.[k]));
+  const c: FeatureContinuity = { features: 0, missing: 0, lost: 0, regained: 0 };
+  all.forEach((features, k) => {
+    c.features += features.length;
+    c.missing += features.filter((g) => !g.shown).length;
+    if (frames.length < 2 || (k === 0 && !loop)) return;
+    const w = frames[k].width;
+    const before = [...all[(k + all.length - 1) % all.length]];
+    for (const g of features) {
+      const away = (p: Feature) => Math.max(Math.abs((p.peak % w) - (g.peak % w)), Math.abs(Math.floor(p.peak / w) - Math.floor(g.peak / w)));
+      const near = before.filter((p) => p.ramp === g.ramp && away(p) <= FEATURE_REACH).sort((a, b) => away(a) - away(b));
+      if (!near.length) continue;
+      before.splice(before.indexOf(near[0]), 1);
+      if (near[0].shown && !g.shown) c.lost++;
+      if (!near[0].shown && g.shown) c.regained++;
+    }
+  });
+  return c;
+}
+
 /** Shown where a pixel appeared, disappeared, or changed colour since the frame before. */
 export const APPEARED_RGB: RGB = [80, 230, 80];
 export const DISAPPEARED_RGB: RGB = [240, 60, 60];
@@ -191,10 +309,13 @@ export interface Compared {
   name: string;
   downsample: Downsample;
   outline: Outline;
+  /** As the current settings have it when absent. */
+  materials?: Materials;
+  temporal?: Temporal;
 }
 
 /** The sets of configurations the panel compares side by side, on the same rendered frames. */
-export const COMPARISONS: Record<'downsample' | 'outline', readonly Compared[]> = {
+export const COMPARISONS: Record<'downsample' | 'outline' | 'materials', readonly Compared[]> = {
   /** Ridge-preserving coverage and the colored outline, each against what they're meant to improve. */
   downsample: [
     { name: 'classic + outer', downsample: 'classic', outline: 'outer' },
@@ -208,6 +329,13 @@ export const COMPARISONS: Record<'downsample' | 'outline', readonly Compared[]> 
     { name: 'colored', downsample: 'classic', outline: 'colored' },
     { name: 'stable colored', downsample: 'classic', outline: 'stableColored' },
     { name: 'gap black', downsample: 'classic', outline: 'gapBlack' },
+  ],
+  /** Feature-aware sampling and holding between frames, against the defaults. */
+  materials: [
+    { name: 'classic', downsample: 'ridge', outline: 'gapBlack', materials: 'classic', temporal: 'off' },
+    { name: 'features', downsample: 'ridge', outline: 'gapBlack', materials: 'features', temporal: 'off' },
+    { name: 'footprint', downsample: 'ridge', outline: 'gapBlack', materials: 'footprint', temporal: 'off' },
+    { name: 'footprint + held', downsample: 'ridge', outline: 'gapBlack', materials: 'footprint', temporal: 'coverage+shade' },
   ],
 };
 
@@ -254,6 +382,13 @@ export interface RowStats {
   changed: number;
   /** Outline pixels in both frames whose colour changed since the frame before. */
   outlineRecoloured: number;
+  /** Drawn pixels with none of the 8 around them in the same ramp: specks, and one-pixel details. */
+  lone: number;
+  /** Essential details big enough to see, and how many of them no pixel shows. */
+  features: number;
+  featuresMissing: number;
+  /** Essential details that showed in the frame before and are still there, but don't show. */
+  featuresLost: number;
 }
 
 /** Two sides of a narrow gap belong to separate parts when they don't join within this many steps. */
@@ -296,17 +431,21 @@ function joinedWithin(d: Uint8Array, w: number, h: number, a: number, b: number,
 
 export function rowStats(frames: FrameSamples[], loop: boolean, settings: PostprocessSettings, glow: readonly number[] = []): RowStats {
   // outlines are counted before dithering hides some of them
-  const stages = frames.map((f) => shadeStages(f, settings, glow));
+  const stages = shadeSequence(frames, settings, loop, glow);
   const st = stageStats(stages, loop);
   let dropped = 0;
   frames.forEach((f, k) => f.covered.forEach((c, i) => c && !stages[k].shaded.data[i] && dropped++));
   st.dropped = dropped / (frames.length || 1);
+  const c = featureContinuity(frames, loop, settings, stages.map((s) => s.shaded.data.map((v) => (v ? 1 : 0))));
+  st.features = c.features / (frames.length || 1);
+  st.featuresMissing = c.missing / (frames.length || 1);
+  st.featuresLost = c.lost / Math.max(1, loop ? frames.length : frames.length - 1);
   return st;
 }
 
-/** rowStats from frames already shaded, outlined and finished (`dropped` needs the samples: 0 here). */
+/** rowStats from frames already shaded, outlined and finished (`dropped` and the essential details need the samples: 0 here). */
 export function stageStats(stages: readonly ShadeStages[], loop: boolean): RowStats {
-  const st: RowStats = { frames: stages.length, drawn: 0, dropped: 0, thin: 0, outline: 0, black: 0, filled: 0, edges: 0, bare: 0, gaps: 0, gapsOpen: 0, dents: 0, dentsOpen: 0, partGaps: 0, partGapsOpen: 0, disappeared: 0, changed: 0, outlineRecoloured: 0 };
+  const st: RowStats = { frames: stages.length, drawn: 0, dropped: 0, thin: 0, outline: 0, black: 0, filled: 0, edges: 0, bare: 0, gaps: 0, gapsOpen: 0, dents: 0, dentsOpen: 0, partGaps: 0, partGapsOpen: 0, disappeared: 0, changed: 0, outlineRecoloured: 0, lone: 0, features: 0, featuresMissing: 0, featuresLost: 0 };
   for (const { shaded, outlined, final } of stages) {
     const { width: w, height: h } = shaded;
     const d = shaded.data;
@@ -317,6 +456,10 @@ export function stageStats(stages: readonly ShadeStages[], loop: boolean): RowSt
       const [x, y] = [i % w, Math.floor(i / w)];
       if (d[i]) {
         st.drawn++;
+        const ramp = (v: number) => (v ? Math.floor((v - 1) / SHADES) : -1);
+        let alone = true;
+        for (let v = Math.max(0, y - 1); v <= Math.min(h - 1, y + 1); v++) for (let u = Math.max(0, x - 1); u <= Math.min(w - 1, x + 1); u++) if (v * w + u !== i && ramp(d[v * w + u]) === ramp(d[i])) alone = false;
+        if (alone) st.lone++;
         if ((empty(x - 1, y) && empty(x + 1, y)) || (empty(x, y - 1) && empty(x, y + 1))) st.thin++;
         for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
           if (!inside(x + dx, y + dy) || d[(y + dy) * w + x + dx]) continue;
@@ -363,7 +506,7 @@ export function stageStats(stages: readonly ShadeStages[], loop: boolean): RowSt
     }
   }
   const n = stages.length || 1;
-  for (const k of ['drawn', 'thin', 'outline', 'black', 'filled', 'edges', 'bare', 'gaps', 'gapsOpen', 'dents', 'dentsOpen', 'partGaps', 'partGapsOpen'] as const) st[k] /= n;
+  for (const k of ['drawn', 'lone', 'thin', 'outline', 'black', 'filled', 'edges', 'bare', 'gaps', 'gapsOpen', 'dents', 'dentsOpen', 'partGaps', 'partGapsOpen'] as const) st[k] /= n;
   for (const k of ['disappeared', 'changed', 'outlineRecoloured'] as const) st[k] /= Math.max(1, steps);
   return st;
 }

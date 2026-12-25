@@ -7,6 +7,7 @@ import {
   Euler,
   ExtrudeGeometry,
   IcosahedronGeometry,
+  type Material,
   Mesh,
   Object3D,
   QuadraticBezierCurve3,
@@ -44,6 +45,12 @@ export class PartBuilder {
     m.rotation.set(rotDeg[0] * DEG, rotDeg[1] * DEG, rotDeg[2] * DEG);
     parent.add(m);
     return m;
+  }
+
+  /** Marks a part (an eye, a mask's eyeholes) as a detail that sampling should keep, however small; see features.ts. */
+  feature(mesh: Mesh): Mesh {
+    mesh.material = this.mats.feature((mesh.material as Material).name as RampName);
+    return mesh;
   }
 
   box(parent: Object3D, ramp: RampName, size: V3, pos?: V3, rotDeg?: V3): Mesh {
@@ -322,7 +329,7 @@ export function buildFace(b: PartBuilder, head: Object3D, fit: HeadFit, p: UnitP
   }
 
   if (p.face === 'eyepatch') {
-    b.box(head, 'dark', [s * 0.26, s * 0.22, 0.03], [s * EYE_X, cy + s * EYE_Y, s / 2 + 0.025]);
+    b.feature(b.box(head, 'dark', [s * 0.26, s * 0.22, 0.03], [s * EYE_X, cy + s * EYE_Y, s / 2 + 0.025]));
     // rising from the patch across the forehead to above the other ear
     b.box(head, 'dark', [s * 1.04, s * 0.06, s * 1.04], [0, cy + s * 0.13, 0], [0, 0, -20]);
   } else if (p.face === 'thirdEye') {
@@ -370,7 +377,7 @@ function buildFaceWear(b: PartBuilder, head: Object3D, fit: HeadFit, p: UnitPara
       for (const side of [1, -1]) {
         b.cylinder(head, 'bronze', s * 0.18, s * 0.14, [side * s * 0.24, eyeY, s / 2 + s * 0.07], [90, 0, 0]);
         // glass, lit when the eyes behind it glow
-        b.cylinder(head, p.glowEyes ? p.magic : 'ghost', s * 0.12, 0.02, [side * s * 0.24, eyeY, s / 2 + s * 0.14 + 0.005], [90, 0, 0]);
+        b.feature(b.cylinder(head, p.glowEyes ? p.magic : 'ghost', s * 0.12, 0.02, [side * s * 0.24, eyeY, s / 2 + s * 0.14 + 0.005], [90, 0, 0]));
       }
       b.box(head, 'leather', [s * 1.04, s * 0.14, s * 1.04], [0, eyeY, 0]); // strap
       break;

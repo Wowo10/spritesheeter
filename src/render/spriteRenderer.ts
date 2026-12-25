@@ -1,8 +1,8 @@
 import { Color, type Object3D, OrthographicCamera, Scene, WebGLRenderer, WebGLRenderTarget } from 'three';
-import { DEFAULT_LIGHTING, ID_STEP, ShadeMode, type MaterialLibrary } from './materials';
+import { CAMERA_DISTANCE, CAMERA_FAR, CAMERA_NEAR, DEFAULT_LIGHTING, ID_STEP, ShadeMode, type MaterialLibrary } from './materials';
 import { MAGIC_RAMPS, rampIndex } from './palette';
 import { portraitFocus, type PortraitHead, type PortraitSettings } from './portrait';
-import { MAX_SUPERSAMPLE, sampleFrame, shadeFrame, shadeStages, type FrameSamples, type IndexedFrame, type PostprocessSettings, type ShadeStages } from './postprocess';
+import { MAX_SUPERSAMPLE, sampleFrame, shadeSequence, type FrameSamples, type IndexedFrame, type PostprocessSettings, type ShadeStages } from './postprocess';
 
 /** Rendered directions; the west-facing ones are mirrored from their east twins. */
 export const DIRECTIONS = ['N', 'NE', 'E', 'SE', 'S'] as const;
@@ -34,6 +34,9 @@ export const DEFAULT_SPRITE_SETTINGS: SpriteSettings = {
   outline: 'gapBlack',
   downsample: 'ridge',
   pinholes: 'fill',
+  // both as rendering was before they were added; see bench/visual/features.ts for what the others do
+  materials: 'classic',
+  temporal: 'off',
 };
 
 export function anchorOf(s: Pick<SpriteSettings, 'frameSize' | 'anchorY'>): { x: number; y: number } {
@@ -46,19 +49,14 @@ const MAX_TARGET_SIZE = 2048;
 /** Glowing ramps stay more solid when a sprite is dithered see-through. */
 export const GLOW_RAMPS = MAGIC_RAMPS.map(rampIndex);
 
-/** A rendered sprite frame shaded with the given outline, coverage and thresholds. */
-export function shadeSprite(f: FrameSamples, s: PostprocessSettings): IndexedFrame {
-  return shadeFrame(f, s, GLOW_RAMPS);
+/** One direction's frames of one row, in order, shaded; `loop` if the last leads back to the first (see shadeSequence). */
+export function shadeSpriteSequence(frames: readonly FrameSamples[], s: PostprocessSettings, loop: boolean): ShadeStages[] {
+  return shadeSequence(frames, s, loop, GLOW_RAMPS);
 }
 
-/** shadeSprite, keeping what each of its steps made. */
-export function shadeSpriteStages(f: FrameSamples, s: PostprocessSettings): ShadeStages {
-  return shadeStages(f, s, GLOW_RAMPS);
-}
-
-/** Every direction's rendered frames, shaded. */
-export function shadeSprites(byDir: Map<Direction, FrameSamples[]>, s: PostprocessSettings): Map<Direction, IndexedFrame[]> {
-  return new Map([...byDir].map(([dir, frames]) => [dir, frames.map((f) => shadeSprite(f, s))]));
+/** Every direction's rendered frames of one row, shaded, each direction on its own. */
+export function shadeSprites(byDir: Map<Direction, FrameSamples[]>, s: PostprocessSettings, loop: boolean): Map<Direction, IndexedFrame[]> {
+  return new Map([...byDir].map(([dir, frames]) => [dir, shadeSpriteSequence(frames, s, loop).map((st) => st.final)]));
 }
 
 export class SpriteRenderer {
@@ -86,10 +84,10 @@ export class SpriteRenderer {
     cam.right = view / 2;
     cam.top = top;
     cam.bottom = top - view;
-    cam.near = 0.1;
-    cam.far = 100;
+    cam.near = CAMERA_NEAR;
+    cam.far = CAMERA_FAR;
     const e = (s.elevation * Math.PI) / 180;
-    cam.position.set(0, Math.sin(e) * 20, Math.cos(e) * 20);
+    cam.position.set(0, Math.sin(e) * CAMERA_DISTANCE, Math.cos(e) * CAMERA_DISTANCE);
     cam.lookAt(0, 0, 0);
     cam.updateProjectionMatrix();
   }
@@ -160,10 +158,10 @@ export class SpriteRenderer {
       const cam = this.camera;
       cam.left = cam.bottom = -span / 2;
       cam.right = cam.top = span / 2;
-      cam.near = 0.1;
-      cam.far = 100;
+      cam.near = CAMERA_NEAR;
+      cam.far = CAMERA_FAR;
       const e = (p.elevation * Math.PI) / 180;
-      cam.position.set(center.x, center.y + Math.sin(e) * 20, center.z + Math.cos(e) * 20);
+      cam.position.set(center.x, center.y + Math.sin(e) * CAMERA_DISTANCE, center.z + Math.cos(e) * CAMERA_DISTANCE);
       cam.lookAt(center);
       cam.updateProjectionMatrix();
       for (let i = 0; i < opts.count; i++) {

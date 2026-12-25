@@ -2,14 +2,15 @@
 // The visual benchmark: captures the units with the app (Vite dev server + headless Firefox), then
 // renders the comparison images and the metrics from what was captured. See README.md.
 //
-//   node bench/visual/run.mjs [--out DIR] [--skip-capture] [--capture-only] [--only unit,unit] [--firefox PATH]
+//   node bench/visual/run.mjs [--out DIR] [--skip-capture] [--capture-only] [--features-only] [--only unit,unit] [--firefox PATH]
 import { writeFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { resolve, relative, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
 import { capture, freePort } from './capture.mjs';
-import { UNITS } from './presets.mjs';
+import { FEATURE_UNITS, UNITS as SHEET_UNITS } from './presets.mjs';
 
+const UNITS = [...SHEET_UNITS, ...FEATURE_UNITS];
 const root = resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const args = process.argv.slice(2);
 const flag = (name) => args.includes(name);
@@ -41,11 +42,16 @@ try {
     // the offline steps are TypeScript importing the app's modules: load them through Vite, as the app is
     log('render');
     const { render } = await server.ssrLoadModule('/bench/visual/render.ts');
-    await render({ outDir, only: only.length ? only : undefined, log });
-    if (!only.length) {
+    if (!flag('--features-only')) await render({ outDir, only: only.length ? only : undefined, log });
+    if (!only.length && !flag('--features-only')) {
       log('metrics');
       const { metrics } = await server.ssrLoadModule('/bench/visual/metrics.ts');
       metrics(outDir, log);
+    }
+    if (!only.length) {
+      log('features');
+      const { features } = await server.ssrLoadModule('/bench/visual/features.ts');
+      await features(outDir, log);
     }
   }
   // hashes of everything written, to check a later run reproduces this one

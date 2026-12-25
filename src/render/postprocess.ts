@@ -2,7 +2,8 @@ import { coloredOutline } from './coloredOutline';
 import { gapBlackOutline, stableColoredOutline } from './gapOutline';
 import { OUTLINE_INDEX, paletteIndex, RAMP_NAMES, rampIndex, SHADES } from './palette';
 import type { PortraitBackground } from './portrait';
-import { ridgeCoverage } from './ridge';
+import { featureMaterials } from './features';
+import { heldMin, ridgeCoverage } from './ridge';
 
 /** Sprite frame as palette indices, row-major from the top-left; 0 is transparent. */
 export interface IndexedFrame {
@@ -22,6 +23,19 @@ export type Downsample = 'classic' | 'ridge';
  */
 export type Pinholes = 'fill' | 'open';
 
+/**
+ * Which material a pixel shows: classic, the one with the most samples; features, that unless a
+ * thin part or an essential detail in the block should win (see features.ts); footprint, as
+ * features, and every essential detail big enough to see gets at least one pixel.
+ */
+export type Materials = 'classic' | 'features' | 'footprint';
+
+/**
+ * What stays as it was in the frame before when it's near a threshold: nothing, whether a pixel
+ * is drawn, or that and its shade. See shadeSequence.
+ */
+export type Temporal = 'off' | 'coverage' | 'coverage+shade';
+
 const RAMP_COUNT = RAMP_NAMES.length;
 
 export interface PostprocessSettings {
@@ -34,24 +48,36 @@ export interface PostprocessSettings {
   downsample?: Downsample;
   /** Only for the gapBlack outline; fill when absent. */
   pinholes?: Pinholes;
+  /** classic when absent. */
+  materials?: Materials;
+  /** off when absent. Only for frames shaded as a sequence. */
+  temporal?: Temporal;
+}
+
+/** One ramp per pixel (or NO_RAMP): how many samples of the block it has, their light summed, and how near they are on average (0-255, 255 nearest). */
+export interface RampLayer {
+  ramp: Uint8Array;
+  count: Uint8Array;
+  light: Uint16Array;
+  depth: Uint8Array;
 }
 
 /**
  * A frame's supersampled render gathered per output pixel, before it's shaded: enough to shade
  * it again with other outline, coverage or thresholds without rendering it again.
  */
-export interface FrameSamples {
+export interface FrameSamples extends RampLayer {
   width: number;
   height: number;
   /** Supersampling: each output pixel gathered an ss x ss block. */
   ss: number;
-  /** The ramp covering most of each pixel's block, or NO_RAMP. */
-  ramp: Uint8Array;
+  // ramp, count, light and depth are those of the ramp covering most of each pixel's block
   /** How many samples of each block are covered at all. */
   covered: Uint8Array;
-  /** How many samples of each block are in its ramp, and their light summed. */
-  count: Uint8Array;
-  light: Uint16Array;
+  /** The ramps with the second and third most samples of each block. */
+  runners: RampLayer[];
+  /** The samples of each block on essential details (see FEATURE_ALPHA), counted in the layers above too: those of the ramp with the most of them. */
+  feature: RampLayer;
   /** Dithered to this opacity once shaded, the pattern shifted sideways by phase. */
   opacity: number;
   phase: number;
@@ -59,14 +85,29 @@ export interface FrameSamples {
 
 export const NO_RAMP = 255;
 
+/**
+ * The sprite pass's alpha on essential details (eyes, and ramps that glow; see materials.ts),
+ * 255 on everything else drawn: sampling can tell an eye from hair in the same ramp by it.
+ */
+export const FEATURE_ALPHA = 128;
+
+/** Ramps kept per pixel besides the one covering most of it. */
+export const RUNNERS = 2;
+
+export function emptyLayer(n: number): RampLayer {
+  return { ramp: new Uint8Array(n).fill(NO_RAMP), count: new Uint8Array(n), light: new Uint16Array(n), depth: new Uint8Array(n) };
+}
+
 /** Supersampling up to which a block's sample counts fit their 8 bits. */
 export const MAX_SUPERSAMPLE = 15;
 
 /**
  * Gathers the supersampled sprite pass per output pixel. The buffer is RGBA8 straight from
- * WebGL (bottom row first) of size (w*ss) x (h*ss): ramp id in red, light in green. Each pixel
- * keeps the ramp covering most of its block (the first one seen wins a tie) and the light of
- * just that ramp's samples, so colours never bleed between materials.
+ * WebGL (bottom row first) of size (w*ss) x (h*ss): ramp id in red, light in green, nearness in
+ * blue, essential details marked in alpha. Each pixel keeps the ramp covering most of its block
+ * (the first one seen wins a tie) and the light of just that ramp's samples, so colours never
+ * bleed between materials; the runners-up and the essential details are kept beside it, for
+ * settings.materials to choose from.
  */
 export function sampleFrame(buf: Uint8Array, width: number, height: number, ss: number, idStep: number, opacity = 1, phase = 0): FrameSamples {
   if (ss > MAX_SUPERSAMPLE) throw new Error(`sampleFrame: supersample ${ss} is over ${MAX_SUPERSAMPLE}`);
@@ -76,17 +117,29 @@ export function sampleFrame(buf: Uint8Array, width: number, height: number, ss: 
     width,
     height,
     ss,
-    ramp: new Uint8Array(n).fill(NO_RAMP),
+    ...emptyLayer(n),
     covered: new Uint8Array(n),
-    count: new Uint8Array(n),
-    light: new Uint16Array(n),
+    runners: Array.from({ length: RUNNERS }, () => emptyLayer(n)),
+    feature: emptyLayer(n),
     opacity,
     phase,
   };
   // samples and summed light per ramp in the current block, and which ramps it has
   const counts = new Uint8Array(RAMP_COUNT);
   const lights = new Uint16Array(RAMP_COUNT);
+  const depths = new Uint16Array(RAMP_COUNT);
   const seen = new Uint8Array(RAMP_COUNT);
+  // the same for just the samples on essential details
+  const fCounts = new Uint8Array(RAMP_COUNT);
+  const fLights = new Uint16Array(RAMP_COUNT);
+  const fDepths = new Uint16Array(RAMP_COUNT);
+  const layers: RampLayer[] = [f, ...f.runners];
+  const put = (l: RampLayer, o: number, ramp: number, count: number, light: number, depth: number) => {
+    l.ramp[o] = ramp;
+    l.count[o] = count;
+    l.light[o] = light;
+    l.depth[o] = Math.round(depth / count);
+  };
 
   for (let oy = 0; oy < height; oy++) {
     // WebGL rows start at the bottom
@@ -103,6 +156,12 @@ export function sampleFrame(buf: Uint8Array, width: number, height: number, ss: 
           covered++;
           if (counts[ramp]++ === 0) seen[seenCount++] = ramp;
           lights[ramp] += buf[i + 1];
+          depths[ramp] += buf[i + 2];
+          if (buf[i + 3] === FEATURE_ALPHA) {
+            fCounts[ramp]++;
+            fLights[ramp] += buf[i + 1];
+            fDepths[ramp] += buf[i + 2];
+          }
         }
       }
       if (seenCount === 0) continue;
@@ -111,13 +170,20 @@ export function sampleFrame(buf: Uint8Array, width: number, height: number, ss: 
       // the counters are cleared for the next block as they're read
       for (let k = 0; k < seenCount; k++) {
         const ramp = seen[k];
-        if (counts[ramp] > f.count[o]) {
-          f.ramp[o] = ramp;
-          f.count[o] = counts[ramp];
-          f.light[o] = lights[ramp];
+        // into the layers by count, a tie after the ones seen first; the least drops out
+        let at = layers.length;
+        while (at > 0 && counts[ramp] > layers[at - 1].count[o]) at--;
+        for (let j = layers.length - 1; j > at; j--) {
+          const [from, to] = [layers[j - 1], layers[j]];
+          to.ramp[o] = from.ramp[o];
+          to.count[o] = from.count[o];
+          to.light[o] = from.light[o];
+          to.depth[o] = from.depth[o];
         }
-        counts[ramp] = 0;
-        lights[ramp] = 0;
+        if (at < layers.length) put(layers[at], o, ramp, counts[ramp], lights[ramp], depths[ramp]);
+        if (fCounts[ramp] > f.feature.count[o]) put(f.feature, o, ramp, fCounts[ramp], fLights[ramp], fDepths[ramp]);
+        counts[ramp] = lights[ramp] = depths[ramp] = 0;
+        fCounts[ramp] = fLights[ramp] = fDepths[ramp] = 0;
       }
     }
   }
@@ -129,23 +195,47 @@ export function minCovered(ss: number, coverage: number): number {
   return Math.max(1, Math.round(ss * ss * coverage));
 }
 
-/** Which pixels are opaque (1): with classic downsampling, those with enough of their block covered. */
-export function coverageMask(f: FrameSamples, settings: Pick<PostprocessSettings, 'coverage' | 'downsample'>): Uint8Array {
+/** How far past the coverage threshold a pixel's coverage must go to change it from the frame before, as a fraction of its block. */
+export const COVERAGE_BAND = 0.08;
+/** How far past a shade threshold a pixel's light must go to change its shade from the frame before. */
+export const SHADE_BAND = 0.03;
+
+/**
+ * Which pixels are opaque (1): with classic downsampling, those with enough of their block
+ * covered. With `prev`, the pixels drawn in the frame before, one near the threshold stays as it was.
+ */
+export function coverageMask(f: FrameSamples, settings: Pick<PostprocessSettings, 'coverage' | 'downsample'>, prev?: Uint8Array): Uint8Array {
   const min = minCovered(f.ss, settings.coverage);
-  if (settings.downsample === 'ridge') return ridgeCoverage(f, min);
-  return f.covered.map((c) => (c >= min ? 1 : 0));
+  const band = prev ? Math.round(f.ss * f.ss * COVERAGE_BAND) : 0;
+  if (settings.downsample === 'ridge') return ridgeCoverage(f, min, prev, band);
+  // an empty pixel is never drawn, however low the threshold
+  return f.covered.map((c, i) => (c >= heldMin(min, band, prev?.[i]) ? 1 : 0));
 }
 
-/** The pixels coverageMask makes opaque, each shaded from its ramp's average light. */
-export function shadePixels(f: FrameSamples, settings: Pick<PostprocessSettings, 'coverage' | 'thresholds' | 'downsample'>): IndexedFrame {
+type PixelSettings = Pick<PostprocessSettings, 'coverage' | 'thresholds' | 'downsample' | 'materials' | 'temporal'>;
+
+/**
+ * The pixels coverageMask makes opaque, each shaded from the average light of the ramp it shows
+ * (settings.materials). `prev` is the frame before as this shaded it, for settings.temporal.
+ */
+export function shadePixels(f: FrameSamples, settings: PixelSettings, prev?: IndexedFrame): IndexedFrame {
   const out = new Uint8Array(f.width * f.height);
-  const opaque = coverageMask(f, settings);
-  const [t0, t1, t2] = settings.thresholds;
+  const before = settings.temporal && settings.temporal !== 'off' ? prev?.data : undefined;
+  const opaque = coverageMask(f, settings, before);
+  const shown = settings.materials && settings.materials !== 'classic' ? featureMaterials(f, opaque, settings.materials === 'footprint') : f;
+  const holdShade = settings.temporal === 'coverage+shade' ? before : undefined;
+  const t = settings.thresholds;
+  const [t0, t1, t2] = t;
   for (let i = 0; i < out.length; i++) {
     if (f.ramp[i] === NO_RAMP || !opaque[i]) continue;
-    const light = f.light[i] / f.count[i] / 255;
-    const shade = light < t0 ? 0 : light < t1 ? 1 : light < t2 ? 2 : 3;
-    out[i] = paletteIndex(f.ramp[i], shade);
+    const light = shown.light[i] / shown.count[i] / 255;
+    let shade = light < t0 ? 0 : light < t1 ? 1 : light < t2 ? 2 : 3;
+    if (holdShade?.[i]) {
+      // still the same ramp, one shade away and barely over the threshold between them: as it was
+      const was = holdShade[i] - paletteIndex(shown.ramp[i], 0);
+      if (was >= 0 && was < SHADES && Math.abs(was - shade) === 1 && Math.abs(light - t[Math.min(was, shade)]) < SHADE_BAND) shade = was;
+    }
+    out[i] = paletteIndex(shown.ramp[i], shade);
   }
   return { width: f.width, height: f.height, data: out };
 }
@@ -165,10 +255,35 @@ const OUTLINERS: Record<'colored' | 'stableColored' | 'gapBlack', (f: IndexedFra
 };
 
 export function shadeStages(f: FrameSamples, settings: PostprocessSettings, glow: readonly number[] = []): ShadeStages {
-  const shaded = shadePixels(f, settings);
+  return finishStages(shadePixels(f, settings), f, settings, glow);
+}
+
+function finishStages(shaded: IndexedFrame, f: FrameSamples, settings: PostprocessSettings, glow: readonly number[]): ShadeStages {
   const o = settings.outline;
   const outlined = o === 'none' ? shaded : o === 'inner' || o === 'outer' ? outline(shaded, o) : OUTLINERS[o](shaded, settings);
   return { shaded, outlined, final: dither(outlined, f.opacity, f.phase, glow) };
+}
+
+/** Most times round a loop shadeSequence goes to find one that joins up. */
+const MAX_LAPS = 4;
+
+/**
+ * shadeStages for the frames of one row seen from one direction, in order. With
+ * settings.temporal, each frame is held to the one before it, so pixels near a threshold don't
+ * blink. In a loop the first follows the last: it's gone round again until the last frame comes
+ * out as the one the first was held to, so the wrap is as steady as the rest. Nothing is kept
+ * between calls, so rows and directions never affect each other.
+ */
+export function shadeSequence(frames: readonly FrameSamples[], settings: PostprocessSettings, loop: boolean, glow: readonly number[] = []): ShadeStages[] {
+  if (!settings.temporal || settings.temporal === 'off' || frames.length < 2) return frames.map((f) => shadeStages(f, settings, glow));
+  let shaded: IndexedFrame[] = [];
+  let before = loop ? shadePixels(frames[frames.length - 1], settings) : undefined;
+  for (let lap = 0; lap < (loop ? MAX_LAPS : 1); lap++) {
+    const start = before;
+    shaded = frames.map((f) => (before = shadePixels(f, settings, before)));
+    if (start?.data.every((v, i) => v === before!.data[i])) break;
+  }
+  return frames.map((f, k) => finishStages(shaded[k], f, settings, glow));
 }
 
 /**

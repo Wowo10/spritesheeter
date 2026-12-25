@@ -2,6 +2,8 @@
 
 What turns a supersampled 3D render into an indexed sprite frame, where it loses information, and what's worth trying to make small sprites read better.
 
+> Proposals B, C and D of §4 are implemented too, as the opt-in `materials` and `temporal` settings ([src/render/features.ts](src/render/features.ts), `shadeSequence`); see Part 3 of [QUALITY_EXPERIMENTS.md](QUALITY_EXPERIMENTS.md). Depth is now in the blue channel and essential details are marked in alpha.
+>
 > The first two proposals, ridge-preserving coverage (§4 A) and the colored outer outline (§5 1), are now implemented as opt-in options, along with two refinements of the outline (`stableColored`, `gapBlack`). The results are in [QUALITY_EXPERIMENTS.md](QUALITY_EXPERIMENTS.md). Nothing described here changes what's exported yet. The only code changes so far are a behaviour-preserving split of `shadeFrame` into stages, a dev-only diagnostics panel, and tests.
 
 ## 1. The pipeline as it is
@@ -104,6 +106,10 @@ In the swordsman's S walk row, 81.8 px change per frame on average, of about 174
 | outlined | After the outline. |
 | final | After dithering: what's exported. |
 | Δ prev frame | Green appeared, red disappeared, yellow changed colour since the previous frame (wrapping for loops). |
+| runner-up ramp | The ramp with the second most samples, brighter the closer it came to winning. Near-black where there's only one. |
+| priority | Why each pixel shows its ramp: grey the most samples, cyan a thin part, yellow an essential detail that outweighed the rest, orange one given its minimum footprint. |
+| essentials | Eyes and glows as sampled: green where a pixel shows them, red where none does. |
+| Δ classic | What the current `materials` and `temporal` settings change from classic. |
 
 Below the stages are counts: min coverage in samples, touched, drawn, dropped and mixed pixels, the share of samples lost to the vote, changes against the previous frame, and the row's average change per frame.
 

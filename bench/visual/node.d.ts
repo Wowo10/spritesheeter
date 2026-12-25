@@ -9,6 +9,7 @@ declare module 'node:fs' {
 }
 declare module 'node:child_process' {
   export function execFileSync(file: string, args: string[]): unknown;
+  export function spawnSync(file: string, args: string[], options: { encoding: 'utf8' }): { status: number | null; stdout: string };
   export function spawnSync(file: string, args: string[], options?: { stdio?: 'ignore' }): { status: number | null };
 }
 declare module 'node:crypto' {

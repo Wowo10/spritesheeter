@@ -265,6 +265,8 @@ Pick which animation to **preview**, and set the frame count (1–12) for each o
 | gap black pinholes | Shown with `gapBlack`. `fill` (the default) closes pinholes, single enclosed pixels that would show as specks of ground inside the sprite; `open` leaves them, as Gap Black did before |
 | min coverage | How much of a pixel must be covered for it to be drawn. Higher values drop thin details. |
 | downsample | `classic` draws every pixel covered at least **min coverage**. `ridge` draws thin parts (under 1.5 px across, like shafts, staffs and thin limbs) exactly 1 px wide wherever they fall between pixels, so they don't vanish or swell to 2 px as they move; everything else is as with `classic`. The default is `ridge` |
+| materials | Which material a pixel shows. `classic` (the default) takes the one covering most of it. `features` also lets thin parts that contrast with what's behind them (straps, shafts in front of the body) and essential details (eyes, anything that glows) win a pixel they'd lose. `footprint` does the same, and gives every essential detail big enough to see at least one pixel, so eyes don't vanish or blink. Neither makes a part wider or changes the silhouette |
+| hold between frames | Keeps pixels near a threshold as they were in the frame before, so they don't blink. `coverage` holds which pixels are drawn, `coverage+shade` their shade too. Loops are held across the wrap; every direction and animation is on its own. The default is `off` |
 | supersample | Render resolution per output pixel. Higher values are smoother but slower. Big frames use less (256 px frames get at most 8×); the sheet info line shows when that happens. |
 
 ### Lighting

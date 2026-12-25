@@ -7,7 +7,7 @@ import { ANIMATION_NAMES, DEFAULT_FRAME_COUNTS, type AnimationName } from './ani
 import { DEFAULT_LIGHTING } from './render/materials';
 import { RAMP_NAMES, TEAM_COLOR_NAMES, type TeamColor } from './render/palette';
 import { DEFAULT_PORTRAIT, PORTRAIT_BACKGROUNDS, PORTRAIT_SIZES, type PortraitSettings } from './render/portrait';
-import type { Downsample, Outline, Pinholes } from './render/postprocess';
+import type { Downsample, Materials, Outline, Pinholes, Temporal } from './render/postprocess';
 import { DEFAULT_SPRITE_SETTINGS, type SpriteSettings } from './render/spriteRenderer';
 import { kindDef, KINDS, type AnyParams, type Kind } from './subjects';
 import { BACKS, BARDINGS, BEAST_PRESETS, EARS, HORNS, WINGS, type BeastParams } from './unit/beast-params';
@@ -25,6 +25,8 @@ export const FRAME_SIZES = [32, 48, 64, 96, 128, 160, 192, 256];
 export const OUTLINES: Outline[] = ['none', 'inner', 'outer', 'colored', 'stableColored', 'gapBlack'];
 export const DOWNSAMPLES: Downsample[] = ['classic', 'ridge'];
 export const PINHOLES: Pinholes[] = ['fill', 'open'];
+export const MATERIALS: Materials[] = ['classic', 'features', 'footprint'];
+export const TEMPORALS: Temporal[] = ['off', 'coverage', 'coverage+shade'];
 export const SUPERSAMPLES = [4, 8, 12];
 
 /**
@@ -136,6 +138,8 @@ export const SHARE_CHOICES: Record<string, readonly unknown[]> = {
   'sprite.outline': OUTLINES,
   'sprite.downsample': DOWNSAMPLES,
   'sprite.pinholes': PINHOLES,
+  'sprite.materials': MATERIALS,
+  'sprite.temporal': TEMPORALS,
   'sprite.supersample': SUPERSAMPLES,
   'portrait.size': PORTRAIT_SIZES,
   'portrait.background': PORTRAIT_BACKGROUNDS,

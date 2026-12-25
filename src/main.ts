@@ -13,11 +13,11 @@ import { MaterialLibrary } from './render/materials';
 import { PALETTE, RAMP_CHOICES, TEAM_COLOR_NAMES, teamPalette, teamRgb, type RampName, type TeamColor } from './render/palette';
 import { PORTRAIT_BACKGROUNDS, PORTRAIT_SIZES } from './render/portrait';
 import { framePortrait, type FrameSamples, type IndexedFrame } from './render/postprocess';
-import { anchorOf, shadeSprite, shadeSprites, SpriteRenderer, type Direction } from './render/spriteRenderer';
+import { anchorOf, shadeSprites, shadeSpriteSequence, SpriteRenderer, type Direction } from './render/spriteRenderer';
 import { UndoHistory } from './history';
 import { mergeSettings } from './share';
 import { encodeShareLink, readShareLink, shareParam, withShareParam } from './shareLink';
-import { defaultSettings, DOWNSAMPLES, FRAME_SIZES, OUTLINES, PINHOLES, SHARE_CHOICES, SHARE_RANGES, SUPERSAMPLES, type SharedSettings } from './settings';
+import { defaultSettings, DOWNSAMPLES, FRAME_SIZES, MATERIALS, OUTLINES, PINHOLES, SHARE_CHOICES, SHARE_RANGES, SUPERSAMPLES, TEMPORALS, type SharedSettings } from './settings';
 import { customSubject, kindDef, KINDS, type AnyParams, type Kind, type Playable, type Subject } from './subjects';
 import { BEAST_PRESETS, type BeastParams } from './unit/beast-params';
 import { MOUNT_BARDINGS, type MountedParams } from './unit/mounted';
@@ -221,7 +221,7 @@ async function renderAll(id: number): Promise<void> {
     if (id === renderId) sprites.onRawFrame = null;
     if (!frames) return;
     done[i] = { name: a.name, fps: a.fps, loop: a.loop, hold: a.hold, frames };
-    if (k === 0 && a.name === state.previewAnim) compass.setFrames(shadeSprites(done[i].frames, state.sprite), teamPalette(state.team));
+    if (k === 0 && a.name === state.previewAnim) compass.setFrames(shadeSprites(done[i].frames, state.sprite, a.loop), teamPalette(state.team));
     document.getElementById('sheetInfo')!.textContent = `rendering… ${k + 1}/${rows.length} rows`;
   }
   if (!(await renderEffects(goOn))) return;
@@ -239,7 +239,7 @@ function shade(): void {
   // the 3D preview posterises by the thresholds too
   mats.setLighting({ ...state.lighting, thresholds: state.sprite.thresholds });
   if (sampled.length === 0) return;
-  rendered = sampled.map((a) => ({ ...a, frames: shadeSprites(a.frames, state.sprite) }));
+  rendered = sampled.map((a) => ({ ...a, frames: shadeSprites(a.frames, state.sprite, a.loop) }));
   sheet = packSheet(rendered, anchorOf(state.sprite));
   const ss = sprites.supersampleFor(state.sprite);
   document.getElementById('sheetInfo')!.textContent =
@@ -287,7 +287,8 @@ function renderPortrait(): void {
 /** Shades the rendered portrait, and puts in its background and border. */
 function shadePortrait(): void {
   const p = state.portrait;
-  portraitFrames = portraitSampled.map((f) => framePortrait(shadeSprite(f, state.sprite), p.background, p.border));
+  // the portrait's frames are a whole loop
+  portraitFrames = shadeSpriteSequence(portraitSampled, state.sprite, true).map((st) => framePortrait(st.final, p.background, p.border));
 }
 
 function showPortrait(): void {
@@ -312,7 +313,7 @@ const effectsSprite = () => ({ ...state.sprite, anchorY: 0.5 });
 async function renderEffects(goOn: () => Promise<boolean>): Promise<boolean> {
   const magic = magicColor();
   // shading settings aside: shadeEffects applies those
-  const { outline: _, coverage: __, thresholds: ___, downsample: ____, pinholes: _____, ...shape } = state.sprite;
+  const { outline: _, coverage: __, thresholds: ___, downsample: ____, pinholes: _____, materials: ______, temporal: _______, ...shape } = state.sprite;
   const key = JSON.stringify({ magic, sprite: shape, lighting: state.lighting });
   if (key === effectsKey) return true;
   // until they're all rendered again, they're not as last rendered
@@ -338,7 +339,7 @@ async function renderEffects(goOn: () => Promise<boolean>): Promise<boolean> {
 function shadeEffects(): void {
   const s = effectsSprite();
   effectsSheet = packSheet(
-    effectsSampled.map((a) => ({ ...a, frames: shadeSprites(a.frames, s) })),
+    effectsSampled.map((a) => ({ ...a, frames: shadeSprites(a.frames, s, a.loop) })),
     anchorOf(s),
   );
   document.getElementById('effectsInfo')!.textContent =
@@ -713,6 +714,8 @@ function showPinholes(): void {
   pinholesController.show(state.sprite.outline === 'gapBlack');
 }
 showPinholes();
+spriteFolder.add(state.sprite, 'materials', MATERIALS).onFinishChange(queueShade);
+spriteFolder.add(state.sprite, 'temporal', TEMPORALS).name('hold between frames').onFinishChange(queueShade);
 spriteFolder.add(state.sprite, 'supersample', SUPERSAMPLES).onFinishChange(queueRegenerate);
 
 /** Portrait controls only re-render the portrait, not the sheet; its background and border only re-shade it. */

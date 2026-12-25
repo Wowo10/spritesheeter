@@ -6,11 +6,11 @@ import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { encodePng } from '../../src/export/png';
 import { gapBlackOutline, type GapBlackOptions } from '../../src/render/gapOutline';
 import { teamPalette, type RGB, type TeamColor } from '../../src/render/palette';
-import { dither, shadePixels, shadeStages, type Downsample, type FrameSamples, type Outline, type PostprocessSettings, type ShadeStages } from '../../src/render/postprocess';
+import { dither, shadePixels, shadeSequence, shadeStages, type Downsample, type FrameSamples, type IndexedFrame, type Materials, type Outline, type PostprocessSettings, type RampLayer, type ShadeStages, type Temporal } from '../../src/render/postprocess';
 import { GLOW_RAMPS } from '../../src/render/spriteRenderer';
-import { TEAM_VARIANTS, UNITS } from './presets.mjs';
+import { FEATURE_UNITS, TEAM_VARIANTS, UNITS } from './presets.mjs';
 
-export { TEAM_VARIANTS, UNITS };
+export { FEATURE_UNITS, TEAM_VARIANTS, UNITS };
 
 /** The rendered directions; the west-facing ones are mirrors of their east twins. */
 export const DIRS = ['N', 'NE', 'E', 'SE', 'S'] as const;
@@ -23,6 +23,9 @@ export interface Config {
   name: string;
   downsample: Downsample;
   outline: Outline;
+  /** classic and off when absent, as the four configurations below are. */
+  materials?: Materials;
+  temporal?: Temporal;
   /** Gap Black with other options than the app's: for reference rows, never a setting the app has. */
   gapBlack?: GapBlackOptions;
 }
@@ -54,15 +57,26 @@ export interface Unit {
 
 export function loadUnit(outDir: string, name: string): Unit {
   const d = JSON.parse(readFileSync(`${outDir}/samples/${name}.json`, 'utf8'));
-  const fix = (f: FrameSamples): FrameSamples => ({ ...f, ramp: Uint8Array.from(f.ramp), covered: Uint8Array.from(f.covered), count: Uint8Array.from(f.count), light: Uint16Array.from(f.light) });
+  const layer = (l: RampLayer): RampLayer => ({ ramp: Uint8Array.from(l.ramp), count: Uint8Array.from(l.count), light: Uint16Array.from(l.light), depth: Uint8Array.from(l.depth) });
+  const fix = (f: FrameSamples): FrameSamples => {
+    if (!f.runners) throw new Error(`${name}: captured before the runner-up materials were kept; capture it again (without --skip-capture)`);
+    return { ...f, ...layer(f), covered: Uint8Array.from(f.covered), runners: f.runners.map(layer), feature: layer(f.feature) };
+  };
   d.rows = d.rows.map((r: Row) => ({ ...r, frames: Object.fromEntries(Object.entries(r.frames).map(([k, fs]) => [k, fs.map(fix)])) }));
   return d;
 }
 
-/** A frame shaded in a configuration, with the unit's own coverage and thresholds, step by step. */
-export function stagesFor(u: Unit, f: FrameSamples, c: Config): ShadeStages {
+/** A configuration's settings, with the unit's own coverage and thresholds. */
+const settingsFor = (u: Unit, c: Config): PostprocessSettings =>
   // Gap Black as the app has it now, whatever the samples were captured with
-  const settings: PostprocessSettings = { ...u.sprite, downsample: c.downsample, outline: c.outline, pinholes: 'fill' };
+  ({ ...u.sprite, downsample: c.downsample, outline: c.outline, pinholes: 'fill', materials: c.materials ?? 'classic', temporal: c.temporal ?? 'off' });
+
+/** A row's frames from one direction shaded in a configuration as a sequence, finished. */
+export const finalsFor = (u: Unit, r: Row, dir: Dir, c: Config): IndexedFrame[] => (c.gapBlack ? r.frames[dir].map((f) => stagesFor(u, f, c)) : shadeSequence(r.frames[dir], settingsFor(u, c), r.loop, GLOW_RAMPS)).map((s) => s.final);
+
+/** A frame shaded in a configuration on its own (nothing held between frames), step by step. */
+export function stagesFor(u: Unit, f: FrameSamples, c: Config): ShadeStages {
+  const settings = settingsFor(u, c);
   if (!c.gapBlack) return shadeStages(f, settings, GLOW_RAMPS);
   const shaded = shadePixels(f, settings);
   const outlined = gapBlackOutline(shaded, c.gapBlack);
@@ -87,10 +101,17 @@ export function hasMagick(): boolean {
   return magick;
 }
 
-/** Writes an indexed image as a PNG, with the labels drawn on when ImageMagick is there (else without). */
+let font: boolean | null = null;
+/** Whether ImageMagick is there with the labels' font. */
+function canLabel(): boolean {
+  font ??= hasMagick() && / DejaVu-Sans-Bold$/m.test(spawnSync('magick', ['-list', 'font'], { encoding: 'utf8' }).stdout);
+  return font;
+}
+
+/** Writes an indexed image as a PNG, with the labels drawn on when ImageMagick and their font are there (else without). */
 export async function writeLabelled(out: string, width: number, height: number, data: Uint8Array, pal: RGB[], texts: Text[]): Promise<void> {
   const png = await encodePng({ width, height, colorType: 3, data, palette: pal });
-  if (!hasMagick() || !texts.length) {
+  if (!canLabel() || !texts.length) {
     writeFileSync(out, png);
     return;
   }

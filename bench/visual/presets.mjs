@@ -22,6 +22,14 @@ export const UNITS = [
   ...['swordsman', 'spearman', 'guard', 'mage', 'archer'].map((preset) => ({ name: `small-${preset}`, kind: 'humanoid', preset, rows: ['walk', 'idle'], extra: SMALL })),
 ];
 
+/** Units with small faces, eyes, glows and gear, for the feature-aware sampling comparison (features.ts) only. */
+export const FEATURE_UNITS = [
+  { name: 'f-demon', kind: 'humanoid', preset: 'demon', rows: ['walk', 'attack'] },
+  { name: 'f-skeleton', kind: 'humanoid', preset: 'skeleton', rows: ['walk', 'attack'] },
+  { name: 'f-eyes', kind: 'humanoid', preset: 'villager', rows: ['walk', 'idle'], extra: { unit: { seed: 1, glowEyes: true } } },
+  { name: 'f-small-eyes', kind: 'humanoid', preset: 'villager', rows: ['walk', 'idle'], extra: { unit: { seed: 1, glowEyes: true }, sprite: { pixelsPerUnit: 9 } } },
+];
+
 /** Team-colour variants of the sheets: the team ramp is a palette swap, so no capture of their own. */
 export const TEAM_VARIANTS = [
   { team: 'white', units: ['swordsman', 'mage', 'knight48'] },

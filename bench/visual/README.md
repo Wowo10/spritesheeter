@@ -34,6 +34,7 @@ This writes `bench-output/visual/`, which is gitignored. It takes about 1.5 minu
 | `--out DIR` | another output folder (default `bench-output/visual`) |
 | `--skip-capture` | reuse the samples already in the output folder: only render and measure again (e.g. after changing post-processing) |
 | `--capture-only` | only capture |
+| `--features-only` | after capturing, only the feature-aware sampling comparison (step 4) |
 | `--only swordsman,mage` | capture and render only these units' sheets (no field, edge cases or metrics) |
 | `--firefox PATH` | the Firefox executable |
 
@@ -48,6 +49,8 @@ This writes `bench-output/visual/`, which is gitignored. It takes about 1.5 minu
    `FrameSamples` are what the app shades from, before coverage, outline and dithering.
 2. **Render** ([render.ts](render.ts)) shades the samples with the app's own `shadeStages` in each configuration. Every configuration shades the same samples, so camera, scale, pose and timing are identical.
 3. **Metrics** ([metrics.ts](metrics.ts)) uses the diagnostics' `stageStats` and `edgeContrast`, plus enclosed holes, Ridge's silhouette changes and Gap Black invariants.
+
+4. **Features** ([features.ts](features.ts)) compares the `materials` and `temporal` settings over Ridge + Gap Black, on the units below and four more with eyes and small gear (`FEATURE_UNITS`). It also logs what each mode costs per frame; run it on an otherwise idle machine.
 
 ### The units
 
@@ -70,6 +73,7 @@ That is all 5 rendered directions (the west-facing ones are mirrors), every fram
 | `field/<row>-<ground>-f<n>-1x.png`, `-2x.png`, `<row>-<ground>-2x.gif` | game scale: every unit in every direction, one panel per configuration; the GIF plays the cycle at the row's rate |
 | `edge-cases/*.png` | chosen frames cropped and zoomed, with a diff panel. `pinholes-*` compare Gap Black with pinholes open and filled |
 | `metrics.md`, `metrics.json` | totals, per-row flicker, holes, Ridge vs Classic, invariants, frames with 1 px holes still open |
+| `features.md`, `features/<unit>-<row>.png` | per mode, essential details not shown or lost between frames, lone pixels and flicker; every frame in classic, features, footprint, and footprint held between frames |
 | `manifest.json` | SHA-256 of every file written |
 
 ## Reproducibility

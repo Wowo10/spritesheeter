@@ -24,8 +24,8 @@ export function freePort() {
 const SERIALISE = `(rows) => JSON.stringify(rows.map((r) => ({
   name: r.name,
   loop: r.loop,
-  frames: Object.fromEntries([...r.frames].map(([d, fs]) => [d, fs.map((f) => ({ ...f, ramp: [...f.ramp], covered: [...f.covered], count: [...f.count], light: [...f.light] }))])),
-})))`;
+  frames: Object.fromEntries(r.frames),
+})), (_, v) => (ArrayBuffer.isView(v) ? [...v] : v))`;
 
 /**
  * Captures `units` from the app at `baseUrl` into `<outDir>/samples/<name>.json`.

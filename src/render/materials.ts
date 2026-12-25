@@ -1,11 +1,13 @@
 import { Mesh, ShaderMaterial, Vector3, type Object3D } from 'three';
+import { FEATURE_ALPHA } from './postprocess';
 import { METAL_RAMPS, rampIndex, rampRgb, type RampName, type RGB } from './palette';
 
 /**
  * One shader serves two passes, switched globally through a shared uniform:
  * - PREVIEW: lit and posterised straight to the ramp colours (what the 3D view shows);
  * - SPRITE:  ramp id in the red channel, to pick the ramp per sprite pixel, and light intensity
- *            in the green channel, to pick its shade.
+ *            in the green channel, to pick its shade; depth in blue and essential details marked
+ *            in alpha, for feature-aware sampling (features.ts).
  * Lighting is in view space, so every sprite direction is lit the same way.
  * The preview also dithers by uOpacity, like the sprites; the sprite passes leave that to postprocessing.
  */
@@ -19,6 +21,15 @@ const MIN_LIGHT: Partial<Record<RampName, number>> = { fire: 0.75, arcane: 0.75,
 export const ID_STEP = 4;
 
 /**
+ * The sprite pass's blue channel is how near the camera a sample is, 255 nearest, over
+ * DEPTH_SPAN world units about what the sprite cameras look at, CAMERA_DISTANCE away.
+ */
+export const CAMERA_DISTANCE = 20;
+export const CAMERA_NEAR = 0.1;
+export const CAMERA_FAR = 100;
+const DEPTH_SPAN = 16;
+
+/**
  * Rust patches on metal parts: value noise over each part's own space, `RUST_SCALE` cells per
  * world unit (at 14 px a unit, a patch is a few pixels), rusted wherever it's above `RUST_LEVEL`.
  */
@@ -26,6 +37,8 @@ const RUST_SCALE = 6;
 const RUST_LEVEL = 0.59;
 /** Cache key suffix of a rust-patched material. */
 const RUSTY = '+rust';
+/** Cache key suffix of an essential detail's material. */
+const FEATURE = '+feature';
 
 /** Lighting is relative to the camera, so it is identical for every sprite direction. */
 export interface Lighting {
@@ -95,6 +108,7 @@ const fragmentShader = /* glsl */ `
   uniform float uOpacity;
   uniform float uRust;
   uniform float uRustId;
+  uniform float uFeature;
   uniform vec3 uRustRamp[4];
   varying vec3 vNormal;
   varying vec3 vLocal;
@@ -128,7 +142,10 @@ const fragmentShader = /* glsl */ `
     float light = clamp(uAmbient + uDiffuse * max(dot(n, uLightDir), 0.0) + uFill * max(n.z, 0.0), uMinLight, 1.0);
     bool rust = rusted();
     if (uMode > 0.5) {
-      gl_FragColor = vec4((rust ? uRustId : uId) / 255.0, light, 0.0, 1.0);
+      // the sprite cameras are orthographic, so depth is linear
+      float dist = mix(${CAMERA_NEAR.toFixed(1)}, ${CAMERA_FAR.toFixed(1)}, gl_FragCoord.z);
+      float near = clamp(0.5 + (${CAMERA_DISTANCE.toFixed(1)} - dist) / ${DEPTH_SPAN.toFixed(1)}, 0.0, 1.0);
+      gl_FragColor = vec4((rust ? uRustId : uId) / 255.0, light, near, uFeature > 0.5 ? ${FEATURE_ALPHA.toFixed(1)} / 255.0 : 1.0);
     } else {
       int s = light < uThresholds.x ? 0 : light < uThresholds.y ? 1 : light < uThresholds.z ? 2 : 3;
       vec3 c = s == 0 ? (rust ? uRustRamp[0] : uRamp[0])
@@ -151,7 +168,7 @@ export class MaterialLibrary {
     uThresholds: { value: new Vector3(...DEFAULT_LIGHTING.thresholds) },
     uOpacity: { value: 1 },
   };
-  /** By ramp, and by ramp + RUSTY for the rust-patched ones. */
+  /** By ramp, and by ramp + RUSTY or FEATURE for the rust-patched and the essential ones. */
   private readonly cache = new Map<string, ShaderMaterial>();
   private readonly overrides = new Map<RampName, RGB[]>();
 
@@ -160,7 +177,16 @@ export class MaterialLibrary {
    * ramp, so whatever reads a part's ramp from its material (decay) sees the metal underneath.
    */
   get(ramp: RampName, rusty = false): ShaderMaterial {
-    const key = rusty ? ramp + RUSTY : ramp;
+    return this.variant(ramp, rusty ? RUSTY : '');
+  }
+
+  /** The material for an essential detail (an eye): it looks the same, but sampling can favour it. Named after its ramp too. */
+  feature(ramp: RampName): ShaderMaterial {
+    return this.variant(ramp, FEATURE);
+  }
+
+  private variant(ramp: RampName, suffix: '' | typeof RUSTY | typeof FEATURE): ShaderMaterial {
+    const key = ramp + suffix;
     let mat = this.cache.get(key);
     if (!mat) {
       mat = new ShaderMaterial({
@@ -171,7 +197,8 @@ export class MaterialLibrary {
           uId: { value: (rampIndex(ramp) + 1) * ID_STEP },
           uMinLight: { value: MIN_LIGHT[ramp] ?? 0 },
           uRamp: { value: toVectors(this.colors(ramp)) },
-          uRust: { value: rusty ? 1 : 0 },
+          uRust: { value: suffix === RUSTY ? 1 : 0 },
+          uFeature: { value: suffix === FEATURE || ramp in MIN_LIGHT ? 1 : 0 },
           uRustId: { value: (rampIndex('rust') + 1) * ID_STEP },
           uRustRamp: { value: toVectors(this.colors('rust')) },
         },
@@ -198,8 +225,8 @@ export class MaterialLibrary {
   /** Recolours a ramp in the preview (e.g. the team ramp); sprite ids are unaffected. */
   setRampColors(ramp: RampName, colors: RGB[]): void {
     this.overrides.set(ramp, colors);
-    for (const [key, mat] of this.cache) {
-      if (key === ramp || key === ramp + RUSTY) mat.uniforms.uRamp.value = toVectors(colors);
+    for (const mat of this.cache.values()) {
+      if (mat.name === ramp) mat.uniforms.uRamp.value = toVectors(colors);
       if (ramp === 'rust') mat.uniforms.uRustRamp.value = toVectors(colors);
     }
   }

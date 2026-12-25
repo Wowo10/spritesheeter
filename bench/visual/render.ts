@@ -9,7 +9,7 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import type { TeamColor } from '../../src/render/palette';
-import { BG, CONFIGS, DIRS, GROUNDS, hasMagick, loadUnit, palette, REFERENCES, stagesFor, TEAM_VARIANTS, UNITS, writeLabelled, type Config, type Dir, type Text, type Unit } from './lib';
+import { BG, CONFIGS, DIRS, finalsFor, GROUNDS, hasMagick, loadUnit, palette, REFERENCES, stagesFor, TEAM_VARIANTS, UNITS, writeLabelled, type Config, type Dir, type Text, type Unit } from './lib';
 
 const LABEL = 168;
 const TITLE = 40;
@@ -18,7 +18,7 @@ const GAP = 4;
 const BLOCK_GAP = 12;
 const NATIVE_GAP = 24;
 
-async function sheet(u: Unit, rowName: string, ground: string, out: string, team: TeamColor) {
+export async function sheet(u: Unit, rowName: string, ground: string, out: string, team: TeamColor, configs: readonly Config[] = CONFIGS) {
   const row = u.rows.find((r) => r.name === rowName)!;
   const { width: fw, height: fh } = row.frames.S[0];
   const n = row.frames.S.length;
@@ -27,7 +27,7 @@ async function sheet(u: Unit, rowName: string, ground: string, out: string, team
   const framesW = n * (cw + GAP) - GAP;
   const nativeW = n * (fw + 2) - 2;
   const W = LABEL + framesW + NATIVE_GAP + nativeW + 12;
-  const blockH = DIRH + CONFIGS.length * (ch + GAP) - GAP;
+  const blockH = DIRH + configs.length * (ch + GAP) - GAP;
   const H = TITLE + DIRS.length * (blockH + BLOCK_GAP);
   const pal = palette(team);
   const G = pal.length;
@@ -42,11 +42,10 @@ async function sheet(u: Unit, rowName: string, ground: string, out: string, team
     texts.push({ x: 8, y: by + 16, s: `direction ${dir}`, bold: true, color: '#ffd27a' });
     for (let k = 0; k < n; k++) texts.push({ x: LABEL + k * (cw + GAP) + 2, y: by + 16, s: `f${k + 1}`, size: 12, color: '#9aa3b2' });
     texts.push({ x: LABEL + framesW + NATIVE_GAP, y: by + 16, s: '1x', size: 12, color: '#9aa3b2' });
-    CONFIGS.forEach((c, ci) => {
+    configs.forEach((c, ci) => {
       const ry = by + DIRH + ci * (ch + GAP);
       texts.push({ x: 8, y: ry + Math.round(ch / 2) + 5, s: c.name });
-      row.frames[dir].forEach((f, k) => {
-        const s = stagesFor(u, f, c).final;
+      finalsFor(u, row, dir, c).forEach((s, k) => {
         put(LABEL + k * (cw + GAP), ry, s.data, Z);
         put(LABEL + framesW + NATIVE_GAP + k * (fw + 2), ry + Math.round((ch - fh) / 2), s.data, 1);
       });

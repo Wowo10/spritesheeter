@@ -126,6 +126,7 @@ function rebuild(): void {
       ? customSubject(custom, mats, (row) => state.model.rows[row], () => state.model.height)
       : kindDef(state.kind).build(procedural(), mats);
   view.scene.add(subject.root);
+  playgroundController.enable(subject.playground() !== null);
   regenerate();
 }
 
@@ -450,10 +451,8 @@ async function showPlayground(): Promise<void> {
   await renderSettled();
   if (!sheet || !subject) return;
   const unit = subject.playground();
-  if (!unit) {
-    alert("The playground is for units that move and fight; buildings, obstacles and unarmed towers don't, yet.");
-    return;
-  }
+  // the button is disabled for these, but the subject may have changed while rendering
+  if (!unit) return;
   openPlayground({
     name: state.source === 'model' && custom ? custom.name : state.preset,
     sheet,
@@ -666,7 +665,7 @@ tools.add(seedOf, 'seed').onFinishChange((seed: number) => {
 });
 const SHARE_LABEL = '🔗 share';
 const shareController = tools.add({ share: copyShareLink }, 'share').name(SHARE_LABEL);
-tools.add({ playground: showPlayground }, 'playground').name('🎮 playground');
+const playgroundController = tools.add({ playground: showPlayground }, 'playground').name('🎮 playground');
 
 /** An account written into index.html by `npm run insert_links`; null while still a placeholder. */
 function linkedAccount(name: string): string | null {

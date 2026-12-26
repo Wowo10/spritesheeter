@@ -19,7 +19,7 @@ export interface PlaygroundOptions {
   pixelsPerUnit: number;
   /** Sprite camera angle (degrees); the grid is foreshortened to match. */
   elevation: number;
-  /** Ground covered per loop of walk and of run, in world units, so the feet don't slide. */
+  /** Ground covered per loop of walk and of run, in world units, so the feet don't slide; 0 for a tower, which stays put. */
   stride: { walk: number; run: number };
   /** What attack shoots; null strikes in melee. */
   attack: Projectile | null;
@@ -27,6 +27,8 @@ export interface PlaygroundOptions {
   cast: Projectile | null;
   /** Whether channelling hurts what it's aimed at (a spell or a breath stream). */
   channel: boolean;
+  /** Height above the ground its shots leave from, world units; its middle when absent. */
+  shotHeight?: number;
 }
 
 interface Vec {
@@ -482,6 +484,8 @@ class Playground {
   /** Gives a unit a new order, breaking off whatever it was doing. */
   private order(u: Unit, o: Order): void {
     if (u.deadSince !== null) return;
+    // a tower can't go anywhere
+    if (this.opts.stride.walk === 0 && (o.kind === 'move' || o.kind === 'gather')) return;
     u.order = o;
     u.swing = null;
   }
@@ -715,7 +719,7 @@ class Playground {
   private shoot(u: Unit, kind: Projectile, target: Unit | Vec, damage: number): void {
     const ahead = this.radius * 0.8;
     const yaw = (u.yaw * Math.PI) / 180;
-    const from = { x: u.x + Math.sin(yaw) * ahead, z: u.z + Math.cos(yaw) * ahead, h: this.chest };
+    const from = { x: u.x + Math.sin(yaw) * ahead, z: u.z + Math.cos(yaw) * ahead, h: this.opts.shotHeight ?? this.chest };
     const to = { x: target.x, z: target.z, h: isUnit(target) ? this.chest : 0.05 };
     const d = dist(from, to);
     this.shots.push({

@@ -192,3 +192,34 @@ export interface ObstaclePose {
   /** 0-1: felled, smashed or toppled, lying on the ground. */
   wreck?: number;
 }
+
+/**
+ * A tower's pose: it stays put, and what's on top of it aims and shoots. What changes is how
+ * far it's built or fallen, its lights, magic and flag, and the pose of its crew or engine.
+ */
+export interface TowerPose {
+  /** 0-1: under construction, from bare foundations to finished; finished when absent. */
+  build?: number;
+  /** 0-1: the shaft crumbles and the top comes down into rubble. */
+  collapse?: number;
+  /** 0-1: once fallen, the rubble settles. */
+  ruin?: number;
+  /** Whether light shines through the windows. */
+  lit: boolean;
+  /** 0-1: size of the crystal or fire; 0 is out. */
+  power: number;
+  /** 0-1: the crystal or fire flaring up for a shot. */
+  charge: number;
+  /** Cycles of the fire's flicker and the crystal's bobbing and turning. */
+  phase: number;
+  /** 0-1: how far the bolt or fireball has got from the middle past the edge; hidden when absent. */
+  shot?: number;
+  /** Swing of the flag, in degrees. */
+  flag: number;
+  /** Sideways jolt, in world units. */
+  shake?: [x: number, z: number];
+  /** The archer or lookout, if it has one. */
+  crew?: Pose;
+  /** The ballista or cannon, if it has one: only its weapon is used. */
+  engine?: VehiclePose;
+}

@@ -34,7 +34,7 @@ Drag the divider to resize the panels. Double-click it to reset.
 
 ### Unit
 
-Pick a **type**: `humanoid`, `beast` (four-legged animals, see [Beasts](#beasts)), `mounted` (a humanoid riding a beast, see [Mounted units](#mounted-units)), `vehicle` (siege engines, see [Vehicles](#vehicles)) `building` (houses, towers and halls, see [Buildings](#buildings)) or `obstacle` (trees, campfires, crates, monuments and other map props, see [Obstacles](#obstacles)).
+Pick a **type**: `humanoid`, `beast` (four-legged animals, see [Beasts](#beasts)), `mounted` (a humanoid riding a beast, see [Mounted units](#mounted-units)), `vehicle` (siege engines, see [Vehicles](#vehicles)) `building` (houses, towers and halls, see [Buildings](#buildings)), `tower` (defensive towers that shoot, see [Towers](#towers)) or `obstacle` (trees, campfires, crates, monuments and other map props, see [Obstacles](#obstacles)).
 
 Pick a **preset** (villager, swordsman, axeman, spearman, archer, crossbowman, knight, champion, crusher, skirmisher, bomber, musketeer, necromancer, executioner, assassin, king, plagueDoctor, cook, fisherman, berserker, duelist, shieldbearer, worker, militia, mage, warlock, priest, shaman, guard, brute, pirate, monk, ghost, zombie, skeleton, golem, mummy, insectoid, hunchback, dwarf, ogre, demon, angel, samurai, druid, jester, cowboy) or **🎲 randomize**. Typing a **seed** gives a repeatable random unit. You can then tweak:
 
@@ -193,6 +193,42 @@ Buildings fill only some of the rows:
 
 The other rows aren't in a building's sheet. Switching to `building` raises the **frameSize** to 128 px. The 🎮 playground is only for units that move and fight, so it doesn't open for buildings.
 
+### Towers
+
+With **type** set to `tower`, the unit is a defensive building that shoots. The **presets** are `scoutTower`, `guardTower`, `ballistaTower`, `cannonTower`, `arcaneTower`, `watchTower`, `flameTower`, `spiritTower`, `boneTower`, `treeTower` and `moonTower`. Any **style** goes with any **weapon**:
+
+| Style | |
+|---|---|
+| `stone` | an octagonal keep with buttresses and battlements |
+| `wood` | a platform on four braced legs, with a ladder |
+| `orc` | a hide-clad stump lashed with logs, spikes round the top |
+| `undead` | a dark spire with bones up its corners and claws round the top |
+| `elf` | a living tree with a deck in its crown |
+
+| Weapon | Shoots (row of the [effects sheet](#effects)) |
+|---|---|
+| `lookout` | nothing: a guard keeps watch, and there is no `attack` row |
+| `archer` | `arrow`; an orc throws a `javelin` |
+| `ballista` | `javelin` |
+| `cannon` | `cannonball` |
+| `arcane` | `bolt`, from a floating crystal |
+| `flame` | `fireball`, from a bowl of fire |
+
+**The sheet's direction is where the tower aims.** With **only the top turns** on (the default), the tower itself looks the same in every column and just the crew or weapon turns, so a game can switch columns to follow a target without the building spinning. Turn it off to have all of it turn. The west-facing directions are mirrored, so the shading on the walls swaps sides there.
+
+You can also set the size, height, width and colours, a **roof** over the lookout or archer, a **flag and banners** in the team colour, and a ring of **stakes**. Picking a style brings its colours.
+
+| Row | Tower |
+|-----|-------|
+| `idle` | on watch: the crew breathes, the crystal turns, the fire flickers, the flag stirs |
+| `attack` | one shot |
+| `hit` | a jolt, the lights and magic dimmed for a moment |
+| `build` | goes up inside scaffolding (pillars of light for the undead and elves); the weapon or crew appears in the last frame |
+| `death` | crumbles into a heap |
+| `decay` | the heap weathers and settles |
+
+Switching to `tower` raises the **frameSize** to 128 px. In the 🎮 playground towers stay put: they shoot what you order them to if it's in range, and shoot back when hit; one with only a lookout doesn't open there.
+
 ### Obstacles
 
 With **type** set to `obstacle`, the unit is a map prop that stands in the way. Each **preset** is one kind of object, which the **object** dropdown can also switch:
@@ -242,7 +278,7 @@ Use **show** to switch between the procedural unit and the loaded model.
 
 ### Animation
 
-Pick which animation to **preview**, and set the frame count (1–12) for each one: `idle`, `walk`, `attack`, `cast`, `death`, `channel`, `hit`, `run`, `work`, `carry`, `taunt`, `build` and `decay`. A row the unit doesn't have (`build` for anything but a building) is left out of its sheet.
+Pick which animation to **preview**, and set the frame count (1–12) for each one: `idle`, `walk`, `attack`, `cast`, `death`, `channel`, `hit`, `run`, `work`, `carry`, `taunt`, `build` and `decay`. A row the unit doesn't have (`build` for anything but a building or tower) is left out of its sheet.
 
 - `channel`: a looping, sustained spell pose.
 - `hit`: a quick flinch when the unit takes damage, ending back in its stance.
@@ -342,7 +378,7 @@ A custom model isn't included in the link, because its file can't travel in a UR
 
 ## Exporting
 
-The **Export** folder has a checkbox for each animation. Only the checked ones go into the exported sheet, packed top to bottom without gaps. By default that's `idle`, `walk`, `attack`, `death` and `build`. Check `cast` and `channel` for spellcasters, `work` and `carry` for workers, `work` and `hit` for buildings and obstacles, and `decay` for corpses that rot away. The previews always show every animation. The checkboxes are saved in share links too.
+The **Export** folder has a checkbox for each animation. Only the checked ones go into the exported sheet, packed top to bottom without gaps. By default that's `idle`, `walk`, `attack`, `death` and `build`. Check `cast` and `channel` for spellcasters, `work` and `carry` for workers, `work` and `hit` for buildings and obstacles, `hit` for towers, and `decay` for corpses that rot away. The previews always show every animation. The checkboxes are saved in share links too.
 
 - **💾 export PNG + JSON:** writes `<name>-<team>.png` in the selected **team color**, plus `<name>.json`. The PNG is indexed: its palette is the JSON's `palette`, so a game can recolour a team by swapping 4 palette entries.
 - **team mask:** also writes `<name>-team-mask.png`: the team-coloured pixels alone, grey per shade, for recolouring in a shader. It's saved in share links.
@@ -365,7 +401,7 @@ src/
   share.ts             share links: settings to and from base64 JSON, merging and diffing
   history.ts           undo / redo
   rng.ts               seeded random numbers
-  unit/                procedural humanoid, beast, mounted unit, vehicle, building and obstacle: parameters, presets, body parts
+  unit/                procedural humanoid, beast, mounted unit, vehicle, building, tower and obstacle: parameters, presets, body parts
   anim/                humanoid, beast, mounted and vehicle poses, animation definitions
   custom/              loading and posing imported models
   effects/             projectiles and hit effects for the effects sheet

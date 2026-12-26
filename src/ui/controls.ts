@@ -6,6 +6,7 @@ import { LIGHT_RAMPS, ROOF_RAMPS, ROOFS, STYLES, styleBuilding, TRIM_RAMPS, WALL
 import { MOUNT_BARDINGS } from '../unit/mounted';
 import { FOLIAGE_RAMPS, OBSTACLE_TYPES, STONE_RAMPS, TIMBER_RAMPS, type ObstacleParams } from '../unit/obstacle-params';
 import { ARM_WEAR, ARMORS, BACK_ITEMS, BEARDS, BODIES, CAPES, CHESTS, EAR_STYLES, FACES, GAITS, HAIR_STYLES, HAND_ITEMS, HELMETS, LEG_WEAR, SHOULDERS, TEETH, twoHanded, UNIT_HORNS, UNIT_TAILS, UNIT_WINGS, WAISTS, type HandItem, type UnitParams } from '../unit/params';
+import { styleTower, TOWER_ROOFS, TOWER_STYLES, TOWER_TRIMS, TOWER_WALLS, TOWER_WEAPONS, type TowerParams } from '../unit/tower-params';
 import { WEAPONS, WOOD_RAMPS, type VehicleParams } from '../unit/vehicle-params';
 
 // --- which folders are closed, remembered across visits (by title, which are all unique)
@@ -209,6 +210,33 @@ export function buildingControllers(p: BuildingParams, folder: GUI, onChange: ()
     folder.add(p, 'lava').name('lava cracks'),
     folder.add(p, 'chunks').name('floating rocks'),
     folder.add(p, 'teamRoof').name('team color on roof'),
+  ];
+  controllers.forEach((c) => c.onFinishChange(onChange));
+  return controllers;
+}
+
+export function towerControllers(p: TowerParams, folder: GUI, onChange: () => void): Controller[] {
+  // a new style brings its own colours, which can then be changed one by one
+  const style = folder.add(p, 'style', TOWER_STYLES);
+  style.onFinishChange(() => {
+    Object.assign(p, styleTower(p, p.style));
+    controllers.forEach((c) => c.updateDisplay());
+  });
+  const controllers = [
+    style,
+    folder.add(p, 'weapon', TOWER_WEAPONS),
+    folder.add(p, 'size', 0.7, 1.3, 0.01),
+    folder.add(p, 'height', 0.6, 1.3, 0.01),
+    folder.add(p, 'width', 0.8, 1.3, 0.01),
+    folder.add(p, 'fixedBase').name('only the top turns'),
+    folder.add(p, 'walls', rampOptions(TOWER_WALLS)),
+    folder.add(p, 'trim', rampOptions(TOWER_TRIMS)),
+    folder.add(p, 'roof').name('roof over the crew'),
+    folder.add(p, 'roofColor', rampOptions(TOWER_ROOFS)).name('roof color'),
+    folder.add(p, 'metal', rampOptions(METAL_RAMPS)),
+    folder.add(p, 'light', rampOptions(LIGHT_RAMPS)).name('light / magic color'),
+    folder.add(p, 'banner').name('flag & banners'),
+    folder.add(p, 'stakes'),
   ];
   controllers.forEach((c) => c.onFinishChange(onChange));
   return controllers;

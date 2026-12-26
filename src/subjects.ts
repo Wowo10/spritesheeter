@@ -4,6 +4,7 @@ import { buildingAnimations } from './anim/building-anims';
 import { humanoidAnimations, type AnimationName, type FrameCounts } from './anim/humanoid-anims';
 import { mountedAnimations } from './anim/mounted-anims';
 import { obstacleAnimations } from './anim/obstacle-anims';
+import { towerAnimations } from './anim/tower-anims';
 import { vehicleAnimations } from './anim/vehicle-anims';
 import { customDecay, type CustomModel } from './custom/model';
 import type { PlaygroundOptions, Projectile } from './playground/playground';
@@ -20,6 +21,8 @@ import { applyObstaclePose, buildObstacle, disposeObstacle, obstacleDecay } from
 import { OBSTACLE_PRESETS, randomObstacle, type ObstacleParams } from './unit/obstacle-params';
 import { applyMountedPose, buildMounted, copyMounted, disposeMounted, MOUNTED_PRESETS, randomMounted, type MountedParams } from './unit/mounted';
 import { handItems, itemKind, PRESETS, randomUnit, type HandItem, type ThrowItem, type UnitParams } from './unit/params';
+import { applyTowerPose, buildTower, disposeTower, towerDecay } from './unit/tower';
+import { crewParams, randomTower, TOWER_PRESETS, type TowerParams } from './unit/tower-params';
 import { applyVehiclePose, buildVehicle, disposeVehicle, vehicleDecay } from './unit/vehicle';
 import { randomVehicle, VEHICLE_PRESETS, type VehicleParams } from './unit/vehicle-params';
 
@@ -36,7 +39,7 @@ export interface Playable {
 }
 
 /** How a unit moves and fights in the playground. */
-export type PlaygroundUnit = Pick<PlaygroundOptions, 'stride' | 'attack' | 'cast' | 'channel'>;
+export type PlaygroundUnit = Pick<PlaygroundOptions, 'stride' | 'attack' | 'cast' | 'channel' | 'shotHeight'>;
 
 /** What the sheet is rendered from: a built procedural unit, or the loaded model. */
 export interface Subject {
@@ -49,13 +52,13 @@ export interface Subject {
   readonly portraitHide: Object3D[];
   /** Degrees added to the portrait's turn: a beast's long face shows best near profile, not nose-on. */
   readonly portraitTurn: number;
-  /** How it moves and fights in the playground; null if it doesn't (buildings, obstacles). */
+  /** How it moves and fights in the playground; null if it doesn't (buildings, obstacles, towers that only keep watch). */
   playground(): PlaygroundUnit | null;
   /** Takes it out of the scene, and frees what it alone uses. */
   dispose(): void;
 }
 
-export const KINDS = ['humanoid', 'beast', 'mounted', 'vehicle', 'building', 'obstacle'] as const;
+export const KINDS = ['humanoid', 'beast', 'mounted', 'vehicle', 'building', 'tower', 'obstacle'] as const;
 export type Kind = (typeof KINDS)[number];
 
 export interface ParamsOf {
@@ -64,6 +67,7 @@ export interface ParamsOf {
   mounted: MountedParams;
   vehicle: VehicleParams;
   building: BuildingParams;
+  tower: TowerParams;
   obstacle: ObstacleParams;
 }
 export type AnyParams = ParamsOf[Kind];
@@ -75,9 +79,9 @@ export interface KindDef<P> {
   /** A copy of the named preset with the given seed. */
   preset(name: string, seed: number): P;
   random(seed: number): P;
-  /** The spell colour: a mounted unit's rider casts, a vehicle's is its fire, a building's its lights. */
+  /** The spell colour: a mounted unit's rider casts, a vehicle's is its fire, a building's its lights, a tower's its magic. */
   magic(p: P): RampName;
-  /** Its opacity: a mounted unit's is its mount's, and vehicles and buildings are solid. */
+  /** Its opacity: a mounted unit's is its mount's, and vehicles, buildings and towers are solid. */
   opacity(p: P): number;
   /** Smallest frame it fits in: a rider on its mount is well over twice as tall as a unit on foot. */
   minFrameSize: number;
@@ -272,6 +276,61 @@ const building: KindDef<BuildingParams> = {
   },
 };
 
+/** What a tower's weapon lets fly; an archer's depends on what's in their hands. */
+function towerShot(p: TowerParams): Projectile | null {
+  switch (p.weapon) {
+    case 'lookout':
+      return null;
+    case 'archer':
+      return projectileOf(crewParams(p)!);
+    case 'ballista':
+      return 'javelin';
+    case 'cannon':
+      return 'cannonball';
+    case 'arcane':
+      return 'bolt';
+    case 'flame':
+      return 'fireball';
+  }
+}
+
+const tower: KindDef<TowerParams> = {
+  presets: TOWER_PRESETS,
+  preset: (name, seed) => ({ ...TOWER_PRESETS[name], seed }),
+  random: randomTower,
+  magic: (p) => p.light,
+  opacity: () => 1,
+  minFrameSize: 128,
+  build(p, mats) {
+    const tw = buildTower(p, mats);
+    const hip = tw.crew?.hipHeight ?? 0;
+    return {
+      root: tw.root,
+      rows(frames) {
+        const defs = towerAnimations(frames);
+        const rows = defs
+          .filter((d) => d.name !== 'attack' || p.weapon !== 'lookout')
+          .map((d) => ({ ...d, apply: (t: number) => applyTowerPose(tw, d.pose(t, p, hip)) }));
+        const death = defs.find((d) => d.name === 'death')!;
+        const rot = (t: number) => {
+          applyTowerPose(tw, { ...death.pose(1, p, hip), ruin: t });
+          applyDecay(tw.root, t, mats, towerDecay(p));
+        };
+        return { rows, rot };
+      },
+      portraitHead: null,
+      portraitHide: [],
+      portraitTurn: 0,
+      playground() {
+        const shot = towerShot(p);
+        // rooted to the spot: it only shoots what comes within range
+        return shot && { stride: { walk: 0, run: 0 }, attack: shot, cast: shot, channel: false, shotHeight: tw.shotHeight };
+      },
+      dispose: () => disposeTower(tw),
+    };
+  },
+};
+
 const obstacle: KindDef<ObstacleParams> = {
   presets: OBSTACLE_PRESETS,
   preset: (name, seed) => ({ ...OBSTACLE_PRESETS[name as keyof typeof OBSTACLE_PRESETS], seed }),
@@ -303,7 +362,7 @@ const obstacle: KindDef<ObstacleParams> = {
   },
 };
 
-export const KIND_DEFS: { [K in Kind]: KindDef<ParamsOf[K]> } = { humanoid, beast, mounted, vehicle, building, obstacle };
+export const KIND_DEFS: { [K in Kind]: KindDef<ParamsOf[K]> } = { humanoid, beast, mounted, vehicle, building, tower, obstacle };
 
 /** The generator for `kind`, taking whichever settings it's given; they must be that kind's. */
 export function kindDef(kind: Kind): KindDef<AnyParams> {

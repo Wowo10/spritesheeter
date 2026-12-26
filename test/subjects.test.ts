@@ -5,6 +5,7 @@ import { MaterialLibrary } from '../src/render/materials';
 import { KIND_DEFS, kindDef, KINDS, projectileOf, type AnyParams, type Kind, type Subject } from '../src/subjects';
 import { BEAST_PRESETS } from '../src/unit/beast-params';
 import { PRESETS } from '../src/unit/params';
+import { TOWER_PRESETS } from '../src/unit/tower-params';
 
 const mats = new MaterialLibrary();
 
@@ -44,13 +45,14 @@ describe('subjects', () => {
   });
 
   it('has only the rows that suit it: units never go up, buildings never walk, vehicles never cast', () => {
-    const names = (kind: Kind) => built(kind, undefined, (s) => s.rows(DEFAULT_FRAME_COUNTS).rows.map((r) => r.name));
+    const names = (kind: Kind, params?: AnyParams) => built(kind, params, (s) => s.rows(DEFAULT_FRAME_COUNTS).rows.map((r) => r.name));
     const unit = ['idle', 'walk', 'attack', 'cast', 'death', 'channel', 'hit', 'run', 'work', 'carry', 'taunt'];
     expect(names('humanoid')).toEqual(unit);
     expect(names('beast')).toEqual(unit);
     expect(names('mounted')).toEqual(unit);
     expect(names('vehicle')).toEqual(['idle', 'walk', 'attack', 'death', 'channel', 'hit', 'run', 'taunt']);
     expect(names('building')).toEqual(['idle', 'build', 'work', 'hit', 'death']);
+    expect(names('tower', { ...TOWER_PRESETS.guardTower })).toEqual(['idle', 'attack', 'death', 'hit', 'build']);
     expect(names('obstacle')).toEqual(['idle', 'work', 'hit', 'death']);
   });
 
@@ -64,6 +66,7 @@ describe('subjects', () => {
     expect(rots('beast', { ...BEAST_PRESETS.ghostWolf })).toBe(false);
     expect(rots('vehicle', KIND_DEFS.vehicle.random(1))).toBe(true);
     expect(rots('building', KIND_DEFS.building.random(1))).toBe(true);
+    expect(rots('tower', KIND_DEFS.tower.random(1))).toBe(true);
     expect(rots('obstacle', KIND_DEFS.obstacle.random(1))).toBe(true);
   });
 
@@ -73,11 +76,13 @@ describe('subjects', () => {
       expect(s.portraitHide).toHaveLength(1);
       expect(s.root.getObjectById(s.portraitHide[0].id)).toBeDefined();
     });
-    for (const kind of ['vehicle', 'building', 'obstacle'] as const) built(kind, undefined, (s) => expect(s.portraitHead).toBeNull());
+    for (const kind of ['vehicle', 'building', 'tower', 'obstacle'] as const) built(kind, undefined, (s) => expect(s.portraitHead).toBeNull());
   });
 
-  it('every kind but buildings and obstacles goes into the playground', () => {
-    for (const kind of KINDS) built(kind, undefined, (s) => expect(s.playground() === null).toBe(kind === 'building' || kind === 'obstacle'));
+  it('every kind but buildings, obstacles and unarmed towers goes into the playground', () => {
+    const params = (kind: Kind) => (kind === 'tower' ? { ...TOWER_PRESETS.guardTower } : undefined);
+    built('tower', { ...TOWER_PRESETS.scoutTower }, (s) => expect(s.playground()).toBeNull());
+    for (const kind of KINDS) built(kind, params(kind), (s) => expect(s.playground() === null).toBe(kind === 'building' || kind === 'obstacle'));
   });
 
   it('big units ask for big frames', () => {

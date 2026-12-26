@@ -9,7 +9,7 @@ import { vehicleDims, type VehicleDims, type VehicleParams } from './vehicle-par
 const DEG = Math.PI / 180;
 
 /** A weapon's moving parts. */
-interface WeaponRig {
+export interface WeaponRig {
   /** Poses them for a stroke (see VehiclePose) and how wrecked the vehicle is. */
   pose: (stroke: number, wreck: number) => void;
   /** The shot waiting to be fired. */
@@ -484,11 +484,21 @@ export function applyVehiclePose(v: Vehicle, pose: VehiclePose): void {
   if (v.pole) v.pole.rotation.z = 55 * wreck * DEG;
   if (v.flag) v.flag.rotation.y = (pose.flag ?? 0) * DEG;
 
-  v.weapon.pose(pose.stroke, wreck);
-  if (v.weapon.load) v.weapon.load.visible = pose.loaded;
-  if (v.weapon.winch) v.weapon.winch.rotation.x = (pose.winch ?? 0) * DEG;
-  v.weapon.smoke?.(pose.smoke ?? 0);
-  const flame = v.weapon.flame;
+  poseWeapon(v.weapon, pose, wreck);
+}
+
+/** Builds a vehicle's weapon on its own under `parent`, as on a deck of `d`'s size: a tower's ballista or cannon. */
+export function buildWeaponRig(b: PartBuilder, parent: Object3D, p: VehicleParams, d: VehicleDims): WeaponRig {
+  return WEAPON_BUILDERS[p.weapon](b, parent, p, d);
+}
+
+/** Moves just the weapon as the pose has it. */
+export function poseWeapon(weapon: WeaponRig, pose: VehiclePose, wreck = 0): void {
+  weapon.pose(pose.stroke, wreck);
+  if (weapon.load) weapon.load.visible = pose.loaded;
+  if (weapon.winch) weapon.winch.rotation.x = (pose.winch ?? 0) * DEG;
+  weapon.smoke?.(pose.smoke ?? 0);
+  const flame = weapon.flame;
   if (flame) {
     const scale = pose.flame?.scale ?? 0;
     flame.group.visible = scale > 0.01;

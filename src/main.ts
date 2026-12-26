@@ -24,7 +24,7 @@ import { MOUNT_BARDINGS, type MountedParams } from './unit/mounted';
 import { PRESETS, type UnitParams } from './unit/params';
 import { MAX_ZOOM, MIN_ZOOM, Preview3D } from './ui/preview3d';
 import { CompassPreview, StripPreview } from './ui/spritePreview';
-import { beastControllers, buildingControllers, humanoidControllers, obstacleControllers, presetOf, rampOptions, rememberOpen, restoreOpen, vehicleControllers } from './ui/controls';
+import { beastControllers, buildingControllers, humanoidControllers, obstacleControllers, presetOf, rampOptions, rememberOpen, restoreOpen, towerControllers, vehicleControllers } from './ui/controls';
 import { showDesktopNotice } from './ui/desktopNotice';
 import { initSplitter } from './ui/splitter';
 import type { DiagnosticsPanel } from './ui/diagnosticsPanel';
@@ -56,8 +56,8 @@ const state = {
  * The objects are state's own.
  */
 function sharedSettings(): SharedSettings {
-  const { kind, preset, unit, beast, mounted, vehicle, building, obstacle, frames, decayHold, sprite, lighting, portrait, previewAnim, exportAnims, teamMask, team } = state;
-  return { kind, preset, unit, beast, mounted, vehicle, building, obstacle, frames, decayHold, sprite, lighting, portrait, previewAnim, exportAnims, teamMask, team };
+  const { kind, preset, unit, beast, mounted, vehicle, building, tower, obstacle, frames, decayHold, sprite, lighting, portrait, previewAnim, exportAnims, teamMask, team } = state;
+  return { kind, preset, unit, beast, mounted, vehicle, building, tower, obstacle, frames, decayHold, sprite, lighting, portrait, previewAnim, exportAnims, teamMask, team };
 }
 
 /** The settings the page opens with, which a share link starts from. */
@@ -451,7 +451,7 @@ async function showPlayground(): Promise<void> {
   if (!sheet || !subject) return;
   const unit = subject.playground();
   if (!unit) {
-    alert("The playground is for units that move and fight; buildings and obstacles don't, yet.");
+    alert("The playground is for units that move and fight; buildings, obstacles and unarmed towers don't, yet.");
     return;
   }
   openPlayground({
@@ -478,7 +478,7 @@ const addTeamController = (folder: GUI) => folder.add(state, 'team', TEAM_COLOR_
 
 /** The settings of the procedural generator in use. */
 function procedural(): AnyParams {
-  return { humanoid: state.unit, beast: state.beast, mounted: state.mounted, vehicle: state.vehicle, building: state.building, obstacle: state.obstacle }[state.kind];
+  return { humanoid: state.unit, beast: state.beast, mounted: state.mounted, vehicle: state.vehicle, building: state.building, tower: state.tower, obstacle: state.obstacle }[state.kind];
 }
 
 /** Replaces the settings of the procedural generator in use. */
@@ -505,7 +505,7 @@ function randomize(seed: number): void {
 }
 
 /** The preset last picked for each type, so switching back and forth keeps its name. */
-const lastPreset: Record<Kind, string> = { humanoid: 'villager', beast: 'wolf', mounted: 'knight', vehicle: 'catapult', building: 'random', obstacle: 'campfire', [state.kind]: state.preset };
+const lastPreset: Record<Kind, string> = { humanoid: 'villager', beast: 'wolf', mounted: 'knight', vehicle: 'catapult', building: 'random', tower: 'guardTower', obstacle: 'campfire', [state.kind]: state.preset };
 /** The type whose settings the Unit folder shows. */
 let shownKind: Kind = state.kind;
 
@@ -642,6 +642,7 @@ function rebindUnit(): void {
   else if (state.kind === 'mounted') unitFolders = mountedFolders(state.mounted);
   else if (state.kind === 'vehicle') params = vehicleControllers(state.vehicle, unitFolder, rebuild);
   else if (state.kind === 'building') params = buildingControllers(state.building, unitFolder, rebuild);
+  else if (state.kind === 'tower') params = towerControllers(state.tower, unitFolder, rebuild);
   else if (state.kind === 'obstacle') params = obstacleControllers(state.obstacle, unitFolder, rebuild);
   else params = humanoidControllers(state.unit, unitFolder, rebuild);
   unitControllers = [...preset, team, ...params];
@@ -930,6 +931,7 @@ function restoreSettings(text: string): void {
   state.mounted = saved.mounted;
   state.vehicle = saved.vehicle;
   state.building = saved.building;
+  state.tower = saved.tower;
   state.obstacle = saved.obstacle;
   const shared = sharedSettings();
   mergeSettings(shared, saved, SHARE_CHOICES);

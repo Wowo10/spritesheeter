@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ID_STEP } from '../src/render/materials';
 import { sampleFrame } from '../src/render/postprocess';
-import { HIDE_RAMPS, METAL_RAMPS, PALETTE, RAMP_CHOICES, RAMP_LABELS, RAMP_NAMES, RANDOM_METAL_RAMPS, SKIN_CHOICES, SKIN_RAMPS, UNDEAD_SKIN_RAMPS } from '../src/render/palette';
+import { HIDE_RAMPS, MAGIC_RAMPS, METAL_RAMPS, PALETTE, RAMP_CHOICES, RAMP_LABELS, RAMP_NAMES, RANDOM_MAGIC_RAMPS, RANDOM_METAL_RAMPS, SKIN_CHOICES, SKIN_RAMPS, UNDEAD_SKIN_RAMPS } from '../src/render/palette';
 
 describe('palette', () => {
   it('fits an 8-bit indexed image and the 8-bit ramp ids', () => {
@@ -20,6 +20,7 @@ describe('palette', () => {
     // exported sheets index the palette: new ramps only ever go last
     expect(RAMP_NAMES.slice(0, 5)).toEqual(['team', 'skin', 'greenSkin', 'paleSkin', 'steel']);
     expect(RAMP_NAMES.indexOf('nightSkin')).toBe(27);
+    expect(RAMP_NAMES.indexOf('verdigris')).toBe(32);
   });
 
   it('labels every ramp, each with its own name', () => {
@@ -36,6 +37,12 @@ describe('palette', () => {
 
   it('offers every skin, living and undead', () => {
     expect([...SKIN_CHOICES].sort()).toEqual([...SKIN_RAMPS, ...UNDEAD_SKIN_RAMPS].sort());
+  });
+
+  it('offers more magic, but draws random units from the first ones', () => {
+    expect(MAGIC_RAMPS).toContain('blood');
+    expect(RANDOM_MAGIC_RAMPS).toEqual(['arcane', 'holy', 'venom', 'fire']);
+    expect(MAGIC_RAMPS.slice(0, 4)).toEqual(RANDOM_MAGIC_RAMPS);
   });
 
   it('offers more metals, rust among them, but draws random units from the first ones', () => {

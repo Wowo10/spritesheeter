@@ -1,5 +1,5 @@
 import { mulberry32, pick, range } from '../rng';
-import { MAGIC_RAMPS, type RampName } from '../render/palette';
+import { RANDOM_MAGIC_RAMPS, type RampName } from '../render/palette';
 import { PRESETS, type UnitParams } from './params';
 import { VEHICLE_PRESETS, type VehicleParams } from './vehicle-params';
 
@@ -19,7 +19,7 @@ export type TowerWeapon = (typeof TOWER_WEAPONS)[number];
 export const TOWER_STYLES = ['stone', 'wood', 'orc', 'undead', 'elf'] as const;
 export type TowerStyle = (typeof TOWER_STYLES)[number];
 
-export const TOWER_WALLS: RampName[] = ['fur', 'bone', 'silver', 'tawny', 'wood', 'leather', 'hair', 'blackSteel', 'rust', 'rotSkin', 'dark', 'scales'];
+export const TOWER_WALLS: RampName[] = ['fur', 'bone', 'silver', 'tawny', 'wood', 'leather', 'hair', 'blackSteel', 'rust', 'rotSkin', 'dark', 'scales', 'darkRed', 'brick', 'slate', 'plum', 'verdigris'];
 export const TOWER_TRIMS: RampName[] = ['wood', 'hair', 'leather', 'fur', 'dark', 'bone', 'blackSteel', 'rust', 'gold', 'silver', 'verdigris'];
 export const TOWER_ROOFS: RampName[] = ['team', 'red', 'blue', 'green', 'purple', 'tawny', 'leather', 'hair', 'scales', 'blackSteel', 'verdigris'];
 
@@ -168,6 +168,6 @@ export function randomTower(seed: number): TowerParams {
     trim: pick(rng, look.trim),
     roofColor: pick(rng, look.roofColor),
     metal: pick(rng, ['steel', 'bronze', 'blackSteel'] as RampName[]),
-    light: weapon === 'flame' ? pick(rng, ['fire', 'fire', 'fire', 'venom'] as RampName[]) : weapon === 'arcane' ? pick(rng, MAGIC_RAMPS.slice(0, 3)) : pick(rng, look.light),
+    light: weapon === 'flame' ? pick(rng, ['fire', 'fire', 'fire', 'venom'] as RampName[]) : weapon === 'arcane' ? pick(rng, RANDOM_MAGIC_RAMPS.slice(0, 3)) : pick(rng, look.light),
   };
 }

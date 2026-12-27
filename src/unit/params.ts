@@ -1,5 +1,5 @@
 import { mulberry32, pick, range } from '../rng';
-import { MAGIC_RAMPS, RANDOM_METAL_RAMPS, SKIN_RAMPS, type RampName } from '../render/palette';
+import { RANDOM_MAGIC_RAMPS, RANDOM_METAL_RAMPS, SKIN_RAMPS, type RampName } from '../render/palette';
 
 export const HELMETS = [
   'none',
@@ -717,7 +717,7 @@ export function randomUnit(seed: number): UnitParams {
     rusty: false,
     hair: pick(rng, ['hair', 'dark', 'yellow', 'bone'] as RampName[]),
     // drawn last so adding these didn't change every earlier field for a given seed
-    magic: pick(rng, MAGIC_RAMPS),
+    magic: pick(rng, RANDOM_MAGIC_RAMPS),
     cape: rng() < 0.35 ? pick(rng, ['long', 'broad'] as Cape[]) : 'none',
     capeColor: 'team',
     torsoLength: round2(range(rng, 0.92, 1.08)),

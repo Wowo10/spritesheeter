@@ -1,6 +1,6 @@
 import { Mesh, ShaderMaterial, Vector3, type Object3D } from 'three';
 import { FEATURE_ALPHA, type Detail } from './detail';
-import { METAL_RAMPS, rampIndex, rampRgb, type RampName, type RGB } from './palette';
+import { MAGIC_RAMPS, METAL_RAMPS, rampIndex, rampRgb, type RampName, type RGB } from './palette';
 
 /**
  * One shader serves two passes, switched globally through a shared uniform:
@@ -15,7 +15,7 @@ export const ShadeMode = { Preview: 0, Sprite: 1 } as const;
 export type ShadeMode = (typeof ShadeMode)[keyof typeof ShadeMode];
 
 /** Ramps that glow: their light never drops below this, whichever way they face. */
-const MIN_LIGHT: Partial<Record<RampName, number>> = { fire: 0.75, arcane: 0.75, holy: 0.75, venom: 0.75 };
+const MIN_LIGHT: Partial<Record<RampName, number>> = Object.fromEntries(MAGIC_RAMPS.map((r) => [r, 0.75]));
 
 /** Ramp ids are written as (index + 1) * ID_STEP: exact in 8 bits (no MSAA), with room to round, for up to 63 ramps. */
 export const ID_STEP = 4;

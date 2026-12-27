@@ -43,6 +43,16 @@ export const RAMPS = {
   silver: ['#3c4048', '#7c828c', '#c0c6ce', '#fafcff'],
   blackSteel: ['#0c0e12', '#20242c', '#3a404c', '#626a78'],
   verdigris: ['#10302a', '#26584a', '#46907a', '#8cccb0'],
+  // more magic; glowing parts mostly show the two lightest shades, so those carry the colour
+  blood: ['#2e0208', '#5a0610', '#8e0e1a', '#cc2430'],
+  shadow: ['#34107a', '#6424c0', '#a45cf4', '#ecd4ff'],
+  spirit: ['#065450', '#109488', '#48dcc4', '#dcfff6'],
+  fae: ['#8a1058', '#d43894', '#fc84c8', '#ffe2f4'],
+  // more walls: dark red, brick, blue-grey slate, dusky plum
+  darkRed: ['#1e0608', '#401012', '#6a1c1e', '#983c38'],
+  brick: ['#3a1610', '#6e2e20', '#a04c36', '#cc8262'],
+  slate: ['#18202e', '#344256', '#5a6e88', '#92a8be'],
+  plum: ['#1e1224', '#3e2848', '#64466e', '#94749c'],
 } as const satisfies Record<string, readonly [string, string, string, string]>;
 
 export type RampName = keyof typeof RAMPS;
@@ -88,6 +98,14 @@ export const RAMP_LABELS: Record<RampName, string> = {
   silver: 'silver',
   blackSteel: 'black steel',
   verdigris: 'verdigris',
+  blood: 'blood red',
+  shadow: 'shadow violet',
+  spirit: 'spirit teal',
+  fae: 'fae pink',
+  darkRed: 'dark red',
+  brick: 'brick',
+  slate: 'slate blue',
+  plum: 'plum',
 };
 
 export const SKIN_RAMPS: RampName[] = ['skin', 'darkSkin', 'paleSkin', 'greenSkin', 'nightSkin'];
@@ -101,7 +119,9 @@ export const RANDOM_METAL_RAMPS: RampName[] = ['steel', 'gold', 'bronze'];
 /** Fur, hide and scales for beasts. */
 export const HIDE_RAMPS: RampName[] = ['fur', 'hair', 'leather', 'tawny', 'dark', 'bone', 'paleSkin', 'scales', 'greenSkin', 'red', 'yellow', 'rotSkin', 'ghost'];
 /** Glowing ramps for spell effects. */
-export const MAGIC_RAMPS: RampName[] = ['arcane', 'holy', 'venom', 'fire'];
+export const MAGIC_RAMPS: RampName[] = ['arcane', 'holy', 'venom', 'fire', 'blood', 'shadow', 'spirit', 'fae'];
+/** The magic random units are drawn from: the first ones only, so every seed keeps its colour. */
+export const RANDOM_MAGIC_RAMPS: RampName[] = ['arcane', 'holy', 'venom', 'fire'];
 
 /** Skins as the GUI lists them, lightest to darkest, then the inhuman and the undead. */
 export const SKIN_CHOICES: RampName[] = ['paleSkin', 'skin', 'darkSkin', 'greenSkin', 'nightSkin', 'rotSkin', 'ghost'];
@@ -123,15 +143,23 @@ export const RAMP_CHOICES: RampName[] = [
   'silver',
   'bone',
   'red',
+  'darkRed',
+  'brick',
   'blue',
+  'slate',
   'green',
   'purple',
+  'plum',
   'team',
   'scales',
   'fire',
   'arcane',
   'holy',
   'venom',
+  'blood',
+  'shadow',
+  'spirit',
+  'fae',
   'ghost',
   'steel',
   'gold',

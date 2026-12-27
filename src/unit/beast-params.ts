@@ -1,5 +1,5 @@
 import { mulberry32, pick, range } from '../rng';
-import { HIDE_RAMPS, MAGIC_RAMPS, RANDOM_METAL_RAMPS, type RampName } from '../render/palette';
+import { HIDE_RAMPS, RANDOM_MAGIC_RAMPS, RANDOM_METAL_RAMPS, type RampName } from '../render/palette';
 
 export const EARS = ['none', 'pointed', 'floppy', 'round'] as const;
 /** horns: curving up from the brow; tusks: jutting up from the lower jaw. */
@@ -529,7 +529,7 @@ export function randomBeast(seed: number, archetypes: readonly string[] = ARCHET
     belly: pick(rng, ['bone', 'paleSkin', 'leather', 'hair', 'yellow'] as RampName[]),
     accent: pick(rng, ['dark', 'hair', 'leather', 'red', 'bone'] as RampName[]),
     metal: pick(rng, RANDOM_METAL_RAMPS),
-    magic: pick(rng, MAGIC_RAMPS),
+    magic: pick(rng, RANDOM_MAGIC_RAMPS),
     breath: magic,
     glowEyes: magic,
     // drawn last so adding these didn't change every earlier field for a given seed

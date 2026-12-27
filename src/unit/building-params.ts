@@ -25,7 +25,7 @@ export type BlockRoof = Exclude<Roof, 'mixed'>;
 export const STYLES = ['town', 'undead', 'orc', 'elf', 'crystal', 'dwarf', 'desert', 'nordic', 'demon'] as const;
 export type Style = (typeof STYLES)[number];
 
-export const WALL_RAMPS: RampName[] = ['bone', 'paleSkin', 'fur', 'wood', 'tawny', 'leather', 'rotSkin', 'blackSteel', 'hair', 'rust', 'silver', 'gold'];
+export const WALL_RAMPS: RampName[] = ['bone', 'paleSkin', 'fur', 'wood', 'tawny', 'leather', 'rotSkin', 'blackSteel', 'hair', 'rust', 'silver', 'gold', 'darkRed', 'brick', 'slate', 'plum', 'scales', 'verdigris', 'dark'];
 /** Plinth, corner posts, beams, window frames and chimneys. */
 export const TRIM_RAMPS: RampName[] = ['wood', 'hair', 'leather', 'fur', 'dark', 'bone', 'blackSteel', 'rust', 'gold', 'verdigris', 'silver', 'blue'];
 export const ROOF_RAMPS: RampName[] = ['red', 'team', 'tawny', 'dark', 'wood', 'scales', 'blue', 'fur', 'purple', 'blackSteel', 'leather', 'green', 'verdigris', 'gold', 'silver', 'hair'];

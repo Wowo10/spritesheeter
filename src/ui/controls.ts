@@ -3,6 +3,7 @@ import type { Controller } from 'lil-gui';
 import { CLOTH_RAMPS, CREATURE_SKINS, HIDE_RAMPS, MAGIC_RAMPS, METAL_RAMPS, RAMP_CHOICES, RAMP_LABELS, SKIN_CHOICES, type RampName } from '../render/palette';
 import { BACKS, BARDINGS, EARS, HORNS, WINGS, type BeastParams } from '../unit/beast-params';
 import { LIGHT_RAMPS, ROOF_RAMPS, ROOFS, STYLES, styleBuilding, TRIM_RAMPS, WALL_RAMPS, type BuildingParams } from '../unit/building-params';
+import { LANDMARK_ROOFS, LANDMARK_TYPES, styleLandmark, type LandmarkParams } from '../unit/landmark-params';
 import { MOUNT_BARDINGS } from '../unit/mounted';
 import { FOLIAGE_RAMPS, OBSTACLE_TYPES, STONE_RAMPS, TIMBER_RAMPS, type ObstacleParams } from '../unit/obstacle-params';
 import { ARM_WEAR, ARMORS, BACK_ITEMS, BEARDS, BODIES, CAPES, CHESTS, EAR_STYLES, FACES, GAITS, HAIR_STYLES, HAND_ITEMS, HELMETS, LEG_WEAR, SHOULDERS, TEETH, twoHanded, UNIT_HORNS, UNIT_TAILS, UNIT_WINGS, WAISTS, type HandItem, type UnitParams } from '../unit/params';
@@ -210,6 +211,29 @@ export function buildingControllers(p: BuildingParams, folder: GUI, onChange: ()
     folder.add(p, 'lava').name('lava cracks'),
     folder.add(p, 'chunks').name('floating rocks'),
     folder.add(p, 'teamRoof').name('team color on roof'),
+  ];
+  controllers.forEach((c) => c.onFinishChange(onChange));
+  return controllers;
+}
+
+export function landmarkControllers(p: LandmarkParams, folder: GUI, onChange: () => void): Controller[] {
+  // a new type brings its own colours, which can then be changed one by one
+  const type = folder.add(p, 'type', LANDMARK_TYPES).name('landmark');
+  type.onFinishChange(() => {
+    Object.assign(p, styleLandmark(p, p.type));
+    controllers.forEach((c) => c.updateDisplay());
+  });
+  const controllers = [
+    type,
+    folder.add(p, 'size', 0.7, 1.2, 0.01),
+    folder.add(p, 'height', 0.8, 1.15, 0.01),
+    folder.add(p, 'walls', rampOptions(WALL_RAMPS)),
+    folder.add(p, 'trim', rampOptions(TRIM_RAMPS)),
+    folder.add(p, 'roofColor', rampOptions(LANDMARK_ROOFS)).name('roof / cap / rock'),
+    folder.add(p, 'metal', rampOptions(METAL_RAMPS)),
+    folder.add(p, 'light', rampOptions(LIGHT_RAMPS)).name('light / magic color'),
+    folder.add(p, 'props').name('things around it'),
+    folder.add(p, 'banner').name('team flag & trim'),
   ];
   controllers.forEach((c) => c.onFinishChange(onChange));
   return controllers;

@@ -2,6 +2,7 @@ import type { Object3D } from 'three';
 import { beastAnimations } from './anim/beast-anims';
 import { buildingAnimations } from './anim/building-anims';
 import { humanoidAnimations, type AnimationName, type FrameCounts } from './anim/humanoid-anims';
+import { landmarkAnimations } from './anim/landmark-anims';
 import { mountedAnimations } from './anim/mounted-anims';
 import { obstacleAnimations } from './anim/obstacle-anims';
 import { towerAnimations } from './anim/tower-anims';
@@ -17,6 +18,8 @@ import { BEAST_PRESETS, randomBeast, type BeastParams } from './unit/beast-param
 import { applyBuildingPose, buildBuilding, buildingDecay, disposeBuilding } from './unit/building';
 import { randomBuilding, type BuildingParams } from './unit/building-params';
 import { applyPose, buildHumanoid, disposeHumanoid, humanoidDecay } from './unit/humanoid';
+import { applyLandmarkPose, buildLandmark, disposeLandmark, landmarkDecay } from './unit/landmark';
+import { LANDMARK_PRESETS, randomLandmark, type LandmarkParams } from './unit/landmark-params';
 import { applyObstaclePose, buildObstacle, disposeObstacle, obstacleDecay } from './unit/obstacle';
 import { OBSTACLE_PRESETS, randomObstacle, type ObstacleParams } from './unit/obstacle-params';
 import { applyMountedPose, buildMounted, copyMounted, disposeMounted, MOUNTED_PRESETS, randomMounted, type MountedParams } from './unit/mounted';
@@ -52,13 +55,13 @@ export interface Subject {
   readonly portraitHide: Object3D[];
   /** Degrees added to the portrait's turn: a beast's long face shows best near profile, not nose-on. */
   readonly portraitTurn: number;
-  /** How it moves and fights in the playground; null if it doesn't (buildings, obstacles, towers that only keep watch). */
+  /** How it moves and fights in the playground; null if it doesn't (buildings, landmarks, obstacles, towers that only keep watch). */
   playground(): PlaygroundUnit | null;
   /** Takes it out of the scene, and frees what it alone uses. */
   dispose(): void;
 }
 
-export const KINDS = ['humanoid', 'beast', 'mounted', 'vehicle', 'building', 'tower', 'obstacle'] as const;
+export const KINDS = ['humanoid', 'beast', 'mounted', 'vehicle', 'building', 'landmark', 'tower', 'obstacle'] as const;
 export type Kind = (typeof KINDS)[number];
 
 export interface ParamsOf {
@@ -67,6 +70,7 @@ export interface ParamsOf {
   mounted: MountedParams;
   vehicle: VehicleParams;
   building: BuildingParams;
+  landmark: LandmarkParams;
   tower: TowerParams;
   obstacle: ObstacleParams;
 }
@@ -276,6 +280,36 @@ const building: KindDef<BuildingParams> = {
   },
 };
 
+const landmark: KindDef<LandmarkParams> = {
+  presets: LANDMARK_PRESETS,
+  preset: (name, seed) => ({ ...LANDMARK_PRESETS[name as keyof typeof LANDMARK_PRESETS], seed }),
+  random: randomLandmark,
+  magic: (p) => p.light,
+  opacity: () => 1,
+  minFrameSize: 128,
+  build(p, mats) {
+    const lm = buildLandmark(p, mats);
+    return {
+      root: lm.root,
+      rows(frames) {
+        const defs = landmarkAnimations(frames);
+        const rows = defs.map((d) => ({ ...d, apply: (t: number) => applyLandmarkPose(lm, d.pose(t, p, 0)) }));
+        const death = defs.find((d) => d.name === 'death')!;
+        const rot = (t: number) => {
+          applyLandmarkPose(lm, { ...death.pose(1, p, 0), ruin: t });
+          applyDecay(lm.root, t, mats, landmarkDecay(p));
+        };
+        return { rows, rot };
+      },
+      portraitHead: null,
+      portraitHide: [],
+      portraitTurn: 0,
+      playground: () => null,
+      dispose: () => disposeLandmark(lm),
+    };
+  },
+};
+
 /** What a tower's weapon lets fly; orcs throw spears. */
 function towerShot(p: TowerParams): Projectile | null {
   switch (p.weapon) {
@@ -361,7 +395,7 @@ const obstacle: KindDef<ObstacleParams> = {
   },
 };
 
-export const KIND_DEFS: { [K in Kind]: KindDef<ParamsOf[K]> } = { humanoid, beast, mounted, vehicle, building, tower, obstacle };
+export const KIND_DEFS: { [K in Kind]: KindDef<ParamsOf[K]> } = { humanoid, beast, mounted, vehicle, building, landmark, tower, obstacle };
 
 /** The generator for `kind`, taking whichever settings it's given; they must be that kind's. */
 export function kindDef(kind: Kind): KindDef<AnyParams> {

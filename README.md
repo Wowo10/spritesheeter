@@ -34,7 +34,7 @@ Drag the divider to resize the panels. Double-click it to reset.
 
 ### Unit
 
-Pick a **type**: `humanoid`, `beast` (four-legged animals, see [Beasts](#beasts)), `mounted` (a humanoid riding a beast, see [Mounted units](#mounted-units)), `vehicle` (siege engines, see [Vehicles](#vehicles)) `building` (houses, towers and halls, see [Buildings](#buildings)), `tower` (defensive towers that shoot, see [Towers](#towers)) or `obstacle` (trees, campfires, crates, monuments and other map props, see [Obstacles](#obstacles)).
+Pick a **type**: `humanoid`, `beast` (four-legged animals, see [Beasts](#beasts)), `mounted` (a humanoid riding a beast, see [Mounted units](#mounted-units)), `vehicle` (siege engines, see [Vehicles](#vehicles)) `building` (houses, towers and halls, see [Buildings](#buildings)), `landmark` (a windmill, mine, portal and other one-of-a-kind buildings, see [Landmarks](#landmarks)), `tower` (defensive towers that shoot, see [Towers](#towers)) or `obstacle` (trees, campfires, crates, monuments and other map props, see [Obstacles](#obstacles)).
 
 Pick a **preset** (villager, swordsman, axeman, spearman, archer, crossbowman, knight, champion, crusher, skirmisher, bomber, musketeer, necromancer, executioner, assassin, king, plagueDoctor, cook, fisherman, berserker, duelist, shieldbearer, worker, militia, mage, warlock, priest, shaman, guard, brute, pirate, monk, ghost, zombie, skeleton, golem, mummy, insectoid, hunchback, dwarf, ogre, demon, angel, samurai, druid, jester, cowboy) or **🎲 randomize**. Typing a **seed** gives a repeatable random unit. You can then tweak:
 
@@ -193,6 +193,26 @@ Buildings fill only some of the rows:
 
 The other rows aren't in a building's sheet. Switching to `building` raises the **frameSize** to 128 px. The 🎮 playground is only for units that move and fight, so it doesn't open for buildings.
 
+### Landmarks
+
+With **type** set to `landmark`, the unit is a building with a shape of its own. Each **preset** is one of them, which the **landmark** dropdown can also switch, bringing its colours:
+
+| Landmark | | `work` |
+|---|---|---|
+| `windmill` | an octagonal mill with four sails | the sails turn faster (they turn slowly in `idle`) |
+| `mine` | a timbered tunnel into a mound, under a winding tower | the wheel turns; a cart goes in empty and comes out with ore |
+| `forge` | a bottle kiln beside an open smithy | the hearth flares, a trip hammer strikes the anvil |
+| `temple` | a colonnade on steps | the doorway shines, a halo appears over the roof |
+| `portal` | a stone ring | the swirl opens to fill the ring |
+| `hatchery` | a living mound among eggs | it and the eggs throb |
+| `mushroomHouse` | a home in a toadstool | spores drift down, the chimney smokes |
+| `skullCave` | a giant horned skull, its mouth a cave | the eyes and throat flare |
+| `gearWorkshop` | a brick workshop with a saw-toothed roof | meshing cogs turn, a beam engine nods |
+
+You can also set the size, height and colours, and turn off the **things around it** and the **team flag & trim**.
+
+They have the same rows as [buildings](#buildings): `idle`, `build`, `work`, `hit`, `death` and `decay`. Most go up inside scaffolding, the portal and skull between pillars of light; the hatchery and mushroom grow. Switching to `landmark` raises the **frameSize** to 128 px. They don't open in the 🎮 playground.
+
 ### Towers
 
 With **type** set to `tower`, the unit is a defensive building that shoots. The **presets** are `scoutTower`, `guardTower`, `ballistaTower`, `cannonTower`, `arcaneTower`, `watchTower`, `flameTower`, `spiritTower`, `boneTower`, `treeTower` and `moonTower`. Any **style** goes with any **weapon**:
@@ -278,7 +298,7 @@ Use **show** to switch between the procedural unit and the loaded model.
 
 ### Animation
 
-Pick which animation to **preview**, and set the frame count (1–12) for each one: `idle`, `walk`, `attack`, `cast`, `death`, `channel`, `hit`, `run`, `work`, `carry`, `taunt`, `build` and `decay`. A row the unit doesn't have (`build` for anything but a building or tower) is left out of its sheet.
+Pick which animation to **preview**, and set the frame count (1–12) for each one: `idle`, `walk`, `attack`, `cast`, `death`, `channel`, `hit`, `run`, `work`, `carry`, `taunt`, `build` and `decay`. A row the unit doesn't have (`build` for anything but a building, landmark or tower) is left out of its sheet.
 
 - `channel`: a looping, sustained spell pose.
 - `hit`: a quick flinch when the unit takes damage, ending back in its stance.
@@ -378,7 +398,7 @@ A custom model isn't included in the link, because its file can't travel in a UR
 
 ## Exporting
 
-The **Export** folder has a checkbox for each animation. Only the checked ones go into the exported sheet, packed top to bottom without gaps. By default that's `idle`, `walk`, `attack`, `death` and `build`. Check `cast` and `channel` for spellcasters, `work` and `carry` for workers, `work` and `hit` for buildings and obstacles, `hit` for towers, and `decay` for corpses that rot away. The previews always show every animation. The checkboxes are saved in share links too.
+The **Export** folder has a checkbox for each animation. Only the checked ones go into the exported sheet, packed top to bottom without gaps. By default that's `idle`, `walk`, `attack`, `death` and `build`. Check `cast` and `channel` for spellcasters, `work` and `carry` for workers, `work` and `hit` for buildings, landmarks and obstacles, `hit` for towers, and `decay` for corpses that rot away. The previews always show every animation. The checkboxes are saved in share links too.
 
 - **💾 export PNG + JSON:** writes `<name>-<team>.png` in the selected **team color**, plus `<name>.json`. The PNG is indexed: its palette is the JSON's `palette`, so a game can recolour a team by swapping 4 palette entries.
 - **team mask:** also writes `<name>-team-mask.png`: the team-coloured pixels alone, grey per shade, for recolouring in a shader. It's saved in share links.
@@ -401,7 +421,7 @@ src/
   share.ts             share links: settings to and from base64 JSON, merging and diffing
   history.ts           undo / redo
   rng.ts               seeded random numbers
-  unit/                procedural humanoid, beast, mounted unit, vehicle, building, tower and obstacle: parameters, presets, body parts
+  unit/                procedural humanoid, beast, mounted unit, vehicle, building, landmark, tower and obstacle: parameters, presets, body parts
   anim/                humanoid, beast, mounted and vehicle poses, animation definitions
   custom/              loading and posing imported models
   effects/             projectiles and hit effects for the effects sheet

@@ -12,6 +12,7 @@ import { DEFAULT_SPRITE_SETTINGS, type SpriteSettings } from './render/spriteRen
 import { kindDef, KINDS, type AnyParams, type Kind } from './subjects';
 import { BACKS, BARDINGS, BEAST_PRESETS, EARS, HORNS, WINGS, type BeastParams } from './unit/beast-params';
 import { DEFAULT_BUILDING, ROOFS, STYLES, type BuildingParams } from './unit/building-params';
+import { LANDMARK_PRESETS, LANDMARK_TYPES, type LandmarkParams } from './unit/landmark-params';
 import { copyMounted, MOUNTED_PRESETS } from './unit/mounted';
 import { DEFAULT_OBSTACLE, OBSTACLE_PRESETS, OBSTACLE_TYPES, type ObstacleParams } from './unit/obstacle-params';
 import { ARM_WEAR, ARMORS, BACK_ITEMS, BEARDS, BODIES, CAPES, CHESTS, EAR_STYLES, FACES, GAITS, HAIR_STYLES, HAND_ITEMS, HELMETS, LEG_WEAR, PRESETS, SHOULDERS, TEETH, UNIT_HORNS, UNIT_TAILS, UNIT_WINGS, WAISTS, type UnitParams } from './unit/params';
@@ -46,6 +47,7 @@ export function defaultSettings() {
     vehicle: { ...VEHICLE_PRESETS.catapult } as VehicleParams,
     /** Buildings have no presets: the seed lays them out. */
     building: { ...DEFAULT_BUILDING } as BuildingParams,
+    landmark: { ...LANDMARK_PRESETS.windmill } as LandmarkParams,
     tower: { ...TOWER_PRESETS.guardTower } as TowerParams,
     obstacle: { ...DEFAULT_OBSTACLE } as ObstacleParams,
     frames: { ...DEFAULT_FRAME_COUNTS },
@@ -122,7 +124,7 @@ const prefixed = (prefix: string, choices: Record<string, readonly unknown[]>) =
 
 export const SHARE_CHOICES: Record<string, readonly unknown[]> = {
   kind: KINDS,
-  preset: [...Object.keys(PRESETS), ...Object.keys(BEAST_PRESETS), ...Object.keys(MOUNTED_PRESETS), ...Object.keys(VEHICLE_PRESETS), ...Object.keys(TOWER_PRESETS), ...Object.keys(OBSTACLE_PRESETS), 'random'],
+  preset: [...Object.keys(PRESETS), ...Object.keys(BEAST_PRESETS), ...Object.keys(MOUNTED_PRESETS), ...Object.keys(VEHICLE_PRESETS), ...Object.keys(LANDMARK_PRESETS), ...Object.keys(TOWER_PRESETS), ...Object.keys(OBSTACLE_PRESETS), 'random'],
   previewAnim: ANIMATION_NAMES,
   team: TEAM_COLOR_NAMES,
   ...prefixed('unit.', UNIT_CHOICES),
@@ -134,6 +136,8 @@ export const SHARE_CHOICES: Record<string, readonly unknown[]> = {
   'building.roof': ROOFS,
   'building.style': STYLES,
   ...Object.fromEntries(['walls', 'trim', 'roofColor', 'light'].map((k) => [`building.${k}`, RAMP_NAMES])),
+  'landmark.type': LANDMARK_TYPES,
+  ...Object.fromEntries(['walls', 'trim', 'roofColor', 'metal', 'light'].map((k) => [`landmark.${k}`, RAMP_NAMES])),
   'tower.style': TOWER_STYLES,
   'tower.weapon': TOWER_WEAPONS,
   ...Object.fromEntries(['walls', 'trim', 'roofColor', 'metal', 'light'].map((k) => [`tower.${k}`, RAMP_NAMES])),

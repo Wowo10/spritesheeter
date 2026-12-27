@@ -221,3 +221,28 @@ export interface TowerPose {
   /** The ballista or cannon, if it has one: only its weapon is used. */
   engine?: VehiclePose;
 }
+
+/**
+ * A landmark's pose: it stays put. What changes is how far it's built or fallen, its lights,
+ * smoke and flag, and the machinery or magic it runs on.
+ */
+export interface LandmarkPose {
+  /** 0-1: under construction, from bare ground to finished; finished when absent. */
+  build?: number;
+  /** 0-1: crumbles and leans into rubble. */
+  collapse?: number;
+  /** 0-1: once fallen, the rubble settles. */
+  ruin?: number;
+  /** 0-1: share of the windows lit; fires and magic are out at 0. */
+  lights: number;
+  /** Cycles of the smoke, flicker and machinery; whole over a loop. */
+  phase: number;
+  /** 0 at rest, 1 with its machinery or magic running. */
+  work: number;
+  /** How thick the smoke is; 0 none. */
+  smoke: number;
+  /** Swing of the flag, in degrees. */
+  flag: number;
+  /** Sideways jolt, in world units. */
+  shake?: [x: number, z: number];
+}

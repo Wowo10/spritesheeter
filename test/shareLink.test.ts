@@ -49,7 +49,7 @@ describe('defaults', () => {
   });
 
   it('records every shared setting in the order undo and links always had', () => {
-    expect(SHARED_KEYS).toEqual(['kind', 'preset', 'unit', 'beast', 'mounted', 'vehicle', 'building', 'tower', 'obstacle', 'frames', 'decayHold', 'sprite', 'lighting', 'portrait', 'previewAnim', 'exportAnims', 'teamMask', 'team']);
+    expect(SHARED_KEYS).toEqual(['kind', 'preset', 'unit', 'beast', 'mounted', 'vehicle', 'building', 'landmark', 'tower', 'obstacle', 'frames', 'decayHold', 'sprite', 'lighting', 'portrait', 'previewAnim', 'exportAnims', 'teamMask', 'team']);
   });
 
   it('the startup settings can be copied as they are', () => {

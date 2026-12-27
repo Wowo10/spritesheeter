@@ -52,6 +52,7 @@ describe('subjects', () => {
     expect(names('mounted')).toEqual(unit);
     expect(names('vehicle')).toEqual(['idle', 'walk', 'attack', 'death', 'channel', 'hit', 'run', 'taunt']);
     expect(names('building')).toEqual(['idle', 'build', 'work', 'hit', 'death']);
+    expect(names('landmark')).toEqual(['idle', 'build', 'work', 'hit', 'death']);
     expect(names('tower', { ...TOWER_PRESETS.guardTower })).toEqual(['idle', 'attack', 'death', 'hit', 'build']);
     expect(names('obstacle')).toEqual(['idle', 'work', 'hit', 'death']);
   });
@@ -66,6 +67,7 @@ describe('subjects', () => {
     expect(rots('beast', { ...BEAST_PRESETS.ghostWolf })).toBe(false);
     expect(rots('vehicle', KIND_DEFS.vehicle.random(1))).toBe(true);
     expect(rots('building', KIND_DEFS.building.random(1))).toBe(true);
+    expect(rots('landmark', KIND_DEFS.landmark.random(1))).toBe(true);
     expect(rots('tower', KIND_DEFS.tower.random(1))).toBe(true);
     expect(rots('obstacle', KIND_DEFS.obstacle.random(1))).toBe(true);
   });
@@ -76,13 +78,13 @@ describe('subjects', () => {
       expect(s.portraitHide).toHaveLength(1);
       expect(s.root.getObjectById(s.portraitHide[0].id)).toBeDefined();
     });
-    for (const kind of ['vehicle', 'building', 'tower', 'obstacle'] as const) built(kind, undefined, (s) => expect(s.portraitHead).toBeNull());
+    for (const kind of ['vehicle', 'building', 'landmark', 'tower', 'obstacle'] as const) built(kind, undefined, (s) => expect(s.portraitHead).toBeNull());
   });
 
-  it('every kind but buildings, obstacles and unarmed towers goes into the playground', () => {
+  it('every kind but buildings, landmarks, obstacles and unarmed towers goes into the playground', () => {
     const params = (kind: Kind) => (kind === 'tower' ? { ...TOWER_PRESETS.guardTower } : undefined);
     built('tower', { ...TOWER_PRESETS.scoutTower }, (s) => expect(s.playground()).toBeNull());
-    for (const kind of KINDS) built(kind, params(kind), (s) => expect(s.playground() === null).toBe(kind === 'building' || kind === 'obstacle'));
+    for (const kind of KINDS) built(kind, params(kind), (s) => expect(s.playground() === null).toBe(kind === 'building' || kind === 'landmark' || kind === 'obstacle'));
   });
 
   it('big units ask for big frames', () => {

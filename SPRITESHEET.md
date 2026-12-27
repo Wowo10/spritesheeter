@@ -8,7 +8,7 @@ Every export produces two files, plus a third if you ask for it:
 | `<name>.json` | The atlas data: frame size, layout, animations (row, frame count, fps, loop), directions, ground anchor, palette and team colours. |
 | `<name>-team-mask.png` | Only with **team mask** ticked: the team-coloured pixels on their own, for recolouring in a shader (see [Team colours](#team-colours)). |
 
-You need the first two. The PNG holds the pixels and the JSON tells you where each frame is. Don't hardcode frame counts or rows. They change with the frame-count settings and with the animations checked in the **Export** folder (by default `idle`, `walk`, `attack` and `death`). A custom model sheet also only includes the animations that have a clip assigned.
+You need the first two. The PNG holds the pixels and the JSON tells you where each frame is. Don't hardcode frame counts or rows. They change with the frame-count settings and with the animations checked in the **Export** folder (by default all of them). A custom model sheet also only includes the animations that have a clip assigned.
 
 ## Sheet layout
 
@@ -151,7 +151,7 @@ A unit that leaves no corpse (a ghost, or any see-through unit, which fades away
 
 Beast sheets have the same rows: `attack` is a bite, `cast` a roar or, for beasts with magic breath, a spat spell, `channel` a snarl or a steady breath stream, `hit` a yelp and recoil, `run` a gallop (a fast scramble for lizards and crocodiles), `work` digging with the front paws, `carry` a plodding walk with packs on the back, and `taunt` rearing up to paw the air (lizards and crocodiles snap and lash their tails instead; winged beasts spread their wings). Their last `death` frame is the body lying on its side, or on its back for lizards and crocodiles.
 
-Animations are always stacked in the same order (`idle`, `walk`, `attack`, `cast`, `death`, `channel`, `hit`, `run`, `work`, `carry`, `taunt`, and `decay` always last), but unchecked ones leave no gap, so a row number depends on which animations were exported. Always read `row` from the JSON. If an animation isn't in `animations`, it wasn't exported.
+Animations are always stacked in the same order (`idle`, `walk`, `attack`, `cast`, `death`, `channel`, `hit`, `run`, `work`, `carry`, `taunt`, `summon`, `raise`, `nova`, `buff`, `zap`, `slam`, `curse`, and `decay` always last), but unchecked ones leave no gap, so a row number depends on which animations were exported. Always read `row` from the JSON. If an animation isn't in `animations`, it wasn't exported.
 
 ### Picking a direction from movement
 

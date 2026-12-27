@@ -1505,7 +1505,7 @@ function nova(t: number, unit: UnitParams, hipHeight: number): Pose {
   };
 }
 
-/** Raises one hand to the sky and holds it; the blessing gathers overhead and settles over the body. */
+/** Raises one hand to the sky and holds it while the blessing gathers overhead. */
 function buff(t: number, unit: UnitParams, hipHeight: number): Pose {
   const { shoulderY, reach } = spellDims(unit, hipHeight);
   const lead = spellHand(unit, FOCUS);
@@ -1522,15 +1522,13 @@ function buff(t: number, unit: UnitParams, hipHeight: number): Pose {
   ], 0);
   joints.spine = [-3 + 9 * up, 0, 0];
   joints.head = [24 * up, 0, 0];
-  const falling = t > 0.5;
   return {
     joints,
     hips: [0, -0.03 + 0.03 * up, 0],
     fx: {
-      pos: [0, keys(t, [[0, shoulderY + reach], [0.4, shoulderY + reach + 0.25], [0.6, shoulderY + 0.35], [0.8, hipHeight * 0.6], [1, 0.1]]), 0],
-      scale: keys(t, [[0, 0], [0.2, 0.5], [0.4, 1.1], [0.6, 1.8], [0.8, 2.1], [1, 0]]),
+      pos: [0, keys(t, [[0, shoulderY + reach], [0.6, shoulderY + reach + 0.25], [1, shoulderY + reach + 0.3]]), 0],
+      scale: keys(t, [[0, 0], [0.2, 0.5], [0.6, 1.3], [0.8, 1.5], [1, 0]]),
       spin: 180 * t,
-      ring: falling,
     },
   };
 }

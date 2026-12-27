@@ -398,7 +398,7 @@ A custom model isn't included in the link, because its file can't travel in a UR
 
 ## Exporting
 
-The **Export** folder has a checkbox for each animation. Only the checked ones go into the exported sheet, packed top to bottom without gaps. By default that's `idle`, `walk`, `attack`, `death` and `build`. Check `cast`, `channel` and the other spells for spellcasters, `work` and `carry` for workers, `work` and `hit` for buildings, landmarks and obstacles, `hit` for towers, and `decay` for corpses that rot away. The previews always show every animation. The checkboxes are saved in share links too.
+The **Export** folder has a checkbox for each animation. Only the checked ones go into the exported sheet, packed top to bottom without gaps. By default they're all checked; uncheck the ones your game doesn't need. The previews always show every animation. The checkboxes are saved in share links too.
 
 - **💾 export PNG + JSON:** writes `<name>-<team>.png` in the selected **team color**, plus `<name>.json`. The PNG is indexed: its palette is the JSON's `palette`, so a game can recolour a team by swapping 4 palette entries.
 - **team mask:** also writes `<name>-team-mask.png`: the team-coloured pixels alone, grey per shade, for recolouring in a shader. It's saved in share links.

@@ -19,9 +19,6 @@ import { ARM_WEAR, ARMORS, BACK_ITEMS, BEARDS, BODIES, CAPES, CHESTS, EAR_STYLES
 import { TOWER_PRESETS, TOWER_STYLES, TOWER_WEAPONS, type TowerParams } from './unit/tower-params';
 import { VEHICLE_PRESETS, WEAPONS, type VehicleParams } from './unit/vehicle-params';
 
-/** Animations an export includes until unchecked; the rest (spells, work) only for units that need them. */
-export const BASIC_ANIMS: readonly AnimationName[] = ['idle', 'walk', 'attack', 'death', 'build'];
-
 // the big sizes are for buildings and other large models
 export const FRAME_SIZES = [32, 48, 64, 96, 128, 160, 192, 256];
 export const OUTLINES: Outline[] = ['none', 'inner', 'outer', 'colored', 'stableColored', 'gapBlack'];
@@ -65,7 +62,7 @@ export function defaultSettings() {
     portrait: { ...DEFAULT_PORTRAIT } as PortraitSettings,
     previewAnim: 'walk' as AnimationName,
     /** Which rows go into the exported sheet; the previews always show them all. */
-    exportAnims: Object.fromEntries(ANIMATION_NAMES.map((n) => [n, BASIC_ANIMS.includes(n)])) as Record<AnimationName, boolean>,
+    exportAnims: Object.fromEntries(ANIMATION_NAMES.map((n) => [n, true])) as Record<AnimationName, boolean>,
     /** Also export the team mask: the team-coloured pixels, grey per shade. */
     teamMask: false,
     team: 'red' as TeamColor,

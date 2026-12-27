@@ -207,23 +207,23 @@ With **type** set to `tower`, the unit is a defensive building that shoots. The 
 
 | Weapon | Shoots (row of the [effects sheet](#effects)) |
 |---|---|
-| `lookout` | nothing: a guard keeps watch, and there is no `attack` row |
-| `archer` | `arrow`; an orc throws a `javelin` |
+| `lookout` | nothing: a beacon burns under a roof on posts, and there is no `attack` row |
+| `archer` | `arrow` (`javelin` from an orc tower), out of a closed cabin with slits all round |
 | `ballista` | `javelin` |
 | `cannon` | `cannonball` |
 | `arcane` | `bolt`, from a floating crystal |
 | `flame` | `fireball`, from a bowl of fire |
 
-**The sheet's direction is where the tower aims.** With **only the top turns** on (the default), the tower itself looks the same in every column and just the crew or weapon turns, so a game can switch columns to follow a target without the building spinning. Turn it off to have all of it turn. The west-facing directions are mirrored, so the shading on the walls swaps sides there.
+**The sheet's direction is where the tower aims.** With **only the top turns** on (the default), the tower itself looks the same in every column and just the weapon turns, or the arrow flies another way, so a game can switch columns to follow a target without the building spinning. Turn it off to have all of it turn. The west-facing directions are mirrored, so the shading on the walls swaps sides there.
 
-You can also set the size, height, width and colours, a **roof** over the lookout or archer, a **flag and banners** in the team colour, and a ring of **stakes**. Picking a style brings its colours.
+You can also set the size, height, width and colours, a **roof** over the lookout's beacon or the archers' cabin (battlements without), a **flag and banners** in the team colour, and a ring of **stakes**. Picking a style brings its colours.
 
 | Row | Tower |
 |-----|-------|
-| `idle` | on watch: the crew breathes, the crystal turns, the fire flickers, the flag stirs |
+| `idle` | on watch: the crystal turns, the fire flickers, the flag stirs |
 | `attack` | one shot |
 | `hit` | a jolt, the lights and magic dimmed for a moment |
-| `build` | goes up inside scaffolding (pillars of light for the undead and elves); the weapon or crew appears in the last frame |
+| `build` | goes up inside scaffolding (pillars of light for the undead and elves); the weapon appears in the last frame |
 | `death` | crumbles into a heap |
 | `decay` | the heap weathers and settles |
 

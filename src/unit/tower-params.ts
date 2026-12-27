@@ -1,11 +1,10 @@
 import { mulberry32, pick, range } from '../rng';
 import { RANDOM_MAGIC_RAMPS, type RampName } from '../render/palette';
-import { PRESETS, type UnitParams } from './params';
 import { VEHICLE_PRESETS, type VehicleParams } from './vehicle-params';
 
 /**
- * What's on top. lookout: a guard keeping watch, unarmed as towers go; archer: a bowman (a
- * spear thrower for the orcs); ballista, cannon: as on the siege engines; arcane: a floating
+ * What's on top. lookout: a beacon under a roof on posts, unarmed; archer: a closed cabin that
+ * arrows (spears, for the orcs) fly out of, its archers never seen; ballista, cannon: as on the siege engines; arcane: a floating
  * crystal shooting bolts; flame: a bowl of fire hurling fireballs.
  */
 export const TOWER_WEAPONS = ['lookout', 'archer', 'ballista', 'cannon', 'arcane', 'flame'] as const;
@@ -32,20 +31,20 @@ export interface TowerParams {
   /** Per-part multipliers, on top of size. */
   height: number;
   width: number;
-  /** A small roof on posts over a lookout or archer; other weapons stand in the open. */
+  /** A roof over a lookout's beacon or the archers' cabin, which has battlements without; other weapons stand in the open. */
   roof: boolean;
   /** A team-coloured flag, and cloths hung on the walls. */
   banner: boolean;
   /** A ring of sharpened stakes around its foot. */
   stakes: boolean;
-  /** Only the weapon or crew turns to aim, the tower itself always seen from the front; else all of it turns. */
+  /** Only the weapon turns to aim, the tower itself always seen from the front; else all of it turns. */
   fixedBase: boolean;
   walls: RampName;
   trim: RampName;
   roofColor: RampName;
-  /** The weapon's and crew's metal. */
+  /** The weapon's metal, and the door's. */
   metal: RampName;
-  /** Windows, and the arcane tower's crystal and the flame tower's fire. */
+  /** Windows, the lookout's beacon, and the arcane tower's crystal and the flame tower's fire. */
   light: RampName;
 }
 
@@ -65,28 +64,6 @@ export function towerDims(p: TowerParams): TowerDims {
   const W = S * p.width;
   const [foot, neck] = { stone: [1.05, 0.88], wood: [1.05, 0.85], orc: [1.1, 0.78], undead: [1.1, 0.68], elf: [0.85, 0.6] }[p.style];
   return { height: 2.9 * S * p.height, foot: foot * W, neck: neck * W, deck: 1.15 * W };
-}
-
-/** Whether somebody stands on it, rather than an engine or magic. */
-export const hasCrew = (w: TowerWeapon) => w === 'lookout' || w === 'archer';
-
-/** Who stands on the platform, in the style's looks; null without a crew. */
-export function crewParams(p: TowerParams): UnitParams | null {
-  if (!hasCrew(p.weapon)) return null;
-  const watch = p.weapon === 'lookout';
-  const base = watch ? PRESETS.guard : PRESETS.archer;
-  const common: Partial<UnitParams> = { seed: p.seed, metal: p.metal, shadow: false };
-  switch (p.style) {
-    case 'stone':
-    case 'wood':
-      return { ...base, ...common };
-    case 'orc':
-      return { ...(watch ? PRESETS.guard : PRESETS.skirmisher), ...common, helmet: 'horned', beard: 'none', skin: 'greenSkin', ears: 'pointed', teeth: 'tusks', leftHand: 'none' };
-    case 'undead':
-      return { ...PRESETS.skeleton, ...common, helmet: 'cap', rightHand: base.rightHand, leftHand: base.leftHand, magic: p.light };
-    case 'elf':
-      return { ...base, ...common, helmet: 'none', beard: 'none', ears: 'elf', hairStyle: 'long', hair: 'yellow', skin: 'paleSkin' };
-  }
 }
 
 /** The siege engine whose weapon it carries; null for the others. */

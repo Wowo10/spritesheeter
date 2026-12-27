@@ -231,7 +231,7 @@ export function towerControllers(p: TowerParams, folder: GUI, onChange: () => vo
     folder.add(p, 'fixedBase').name('only the top turns'),
     folder.add(p, 'walls', rampOptions(TOWER_WALLS)),
     folder.add(p, 'trim', rampOptions(TOWER_TRIMS)),
-    folder.add(p, 'roof').name('roof over the crew'),
+    folder.add(p, 'roof').name('roof (cabin & lookout)'),
     folder.add(p, 'roofColor', rampOptions(TOWER_ROOFS)).name('roof color'),
     folder.add(p, 'metal', rampOptions(METAL_RAMPS)),
     folder.add(p, 'light', rampOptions(LIGHT_RAMPS)).name('light / magic color'),

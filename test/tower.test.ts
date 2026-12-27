@@ -13,7 +13,7 @@ const TIMES = [0, 0.25, 0.5, 0.75, 1];
 function posed<T>(p: TowerParams, name: string, t: number, check: (tw: Tower) => T, yaw = 0): T {
   const tw = buildTower(p, mats);
   tw.root.rotation.y = yaw;
-  applyTowerPose(tw, anims.find((a) => a.name === name)!.pose(t, p, tw.crew?.hipHeight ?? 0));
+  applyTowerPose(tw, anims.find((a) => a.name === name)!.pose(t, p, 0));
   tw.root.updateMatrixWorld(true);
   try {
     return check(tw);
@@ -45,7 +45,7 @@ describe('towers', () => {
       const tw = buildTower(p, mats);
       for (const a of anims) {
         for (const t of TIMES) {
-          applyTowerPose(tw, a.pose(t, p, tw.crew?.hipHeight ?? 0));
+          applyTowerPose(tw, a.pose(t, p, 0));
           tw.root.updateMatrixWorld(true);
           let [hi, lo, far, under] = [-Infinity, -Infinity, 0, Infinity];
           const visit = (o: Object3D) => {
@@ -99,6 +99,22 @@ describe('towers', () => {
       return shot;
     });
     expect(shots).toEqual([null, 'arrow', 'javelin', 'cannonball', 'bolt', 'fireball']);
+  });
+
+  it('keeps its archers out of sight: the arrow starts inside the cabin and flies clear of it', () => {
+    for (const style of TOWER_STYLES) {
+      const p = { ...styleTower(TOWER_PRESETS.guardTower, style), banner: false };
+      const reach = (t: number) =>
+        posed(p, 'attack', t, (tw) => {
+          const shot = tw.rig!.shot;
+          return shot.visible ? [bounds(shot).max.z, bounds(tw.platform.getObjectByName('cabin')!).max.z] : null;
+        });
+      expect(reach(0), style).toBeNull();
+      const [inside, wall] = reach(0.36)!;
+      expect(inside, style).toBeLessThan(wall);
+      const [out, edge] = reach(0.69)!;
+      expect(out, style).toBeGreaterThan(edge);
+    }
   });
 
   it('arms itself once built, and comes down into rubble', () => {

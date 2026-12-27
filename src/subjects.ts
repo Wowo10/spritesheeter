@@ -22,7 +22,7 @@ import { OBSTACLE_PRESETS, randomObstacle, type ObstacleParams } from './unit/ob
 import { applyMountedPose, buildMounted, copyMounted, disposeMounted, MOUNTED_PRESETS, randomMounted, type MountedParams } from './unit/mounted';
 import { handItems, itemKind, PRESETS, randomUnit, type HandItem, type ThrowItem, type UnitParams } from './unit/params';
 import { applyTowerPose, buildTower, disposeTower, towerDecay } from './unit/tower';
-import { crewParams, randomTower, TOWER_PRESETS, type TowerParams } from './unit/tower-params';
+import { randomTower, TOWER_PRESETS, type TowerParams } from './unit/tower-params';
 import { applyVehiclePose, buildVehicle, disposeVehicle, vehicleDecay } from './unit/vehicle';
 import { randomVehicle, VEHICLE_PRESETS, type VehicleParams } from './unit/vehicle-params';
 
@@ -276,13 +276,13 @@ const building: KindDef<BuildingParams> = {
   },
 };
 
-/** What a tower's weapon lets fly; an archer's depends on what's in their hands. */
+/** What a tower's weapon lets fly; orcs throw spears. */
 function towerShot(p: TowerParams): Projectile | null {
   switch (p.weapon) {
     case 'lookout':
       return null;
     case 'archer':
-      return projectileOf(crewParams(p)!);
+      return p.style === 'orc' ? 'javelin' : 'arrow';
     case 'ballista':
       return 'javelin';
     case 'cannon':
@@ -303,17 +303,16 @@ const tower: KindDef<TowerParams> = {
   minFrameSize: 128,
   build(p, mats) {
     const tw = buildTower(p, mats);
-    const hip = tw.crew?.hipHeight ?? 0;
     return {
       root: tw.root,
       rows(frames) {
         const defs = towerAnimations(frames);
         const rows = defs
           .filter((d) => d.name !== 'attack' || p.weapon !== 'lookout')
-          .map((d) => ({ ...d, apply: (t: number) => applyTowerPose(tw, d.pose(t, p, hip)) }));
+          .map((d) => ({ ...d, apply: (t: number) => applyTowerPose(tw, d.pose(t, p, 0)) }));
         const death = defs.find((d) => d.name === 'death')!;
         const rot = (t: number) => {
-          applyTowerPose(tw, { ...death.pose(1, p, hip), ruin: t });
+          applyTowerPose(tw, { ...death.pose(1, p, 0), ruin: t });
           applyDecay(tw.root, t, mats, towerDecay(p));
         };
         return { rows, rot };

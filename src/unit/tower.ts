@@ -4,9 +4,8 @@ import type { DecayRecipe } from '../render/decay';
 import type { MaterialLibrary } from '../render/materials';
 import type { RampName } from '../render/palette';
 import { hash01 } from './building-params';
-import { applyPose, buildHumanoid, disposeHumanoid, type Humanoid } from './humanoid';
 import { disposeTree, PartBuilder } from './parts';
-import { crewParams, engineParams, towerDims, type TowerDims, type TowerParams, type TowerStyle } from './tower-params';
+import { engineParams, towerDims, type TowerDims, type TowerParams, type TowerStyle } from './tower-params';
 import { buildWeaponRig, poseWeapon, type WeaponRig } from './vehicle';
 import { vehicleDims } from './vehicle-params';
 
@@ -16,13 +15,14 @@ const DEG = Math.PI / 180;
 const LEAN = 12;
 /** Height of the wall around the platform. */
 const PARAPET = 0.32;
-/** Room under the roof: high enough that its eaves, seen from above, don't hide the crew's heads. */
-const HEADROOM = 2.6;
+/** Height of the walls of the archers' cabin, and of the posts round a lookout's beacon. */
+const CABIN = 1.15;
+const BELFRY = 1.8;
 
-/** The crystal or fire on top, and the shot it lets fly. */
-interface MagicRig {
+/** What moves on top, unless it's an engine: the crystal, fire, beacon or archers' arrow. */
+interface TopRig {
   pose: (power: number, charge: number, phase: number) => void;
-  /** The bolt or fireball leaving, along +Z. */
+  /** The bolt, fireball or arrow leaving, along +Z. */
   shot: Group;
   /** Height above the platform the shot leaves from. */
   y: number;
@@ -39,13 +39,12 @@ export interface Tower {
   lean: Group;
   /** Scaled in height as it rises and crumbles. */
   shaft: Group;
-  /** Rides on top of the shaft: floor, parapet, roof. */
+  /** Rides on top of the shaft: floor, parapet or cabin, roof. */
   platform: Group;
-  /** What aims, on the platform: the crew, engine or magic. */
+  /** What aims, on the platform: the engine, magic or arrow. */
   turret: Group;
-  crew: Humanoid | null;
   engine: WeaponRig | null;
-  magic: MagicRig | null;
+  rig: TopRig | null;
   /** Doors, windows and cloths on the shaft with the height of their top, shown once it reaches them. */
   fittings: { obj: Object3D; top: number }[];
   lights: Mesh[];
@@ -109,44 +108,41 @@ export function buildTower(p: TowerParams, mats: MaterialLibrary): Tower {
   const platform = group(content, 'platform', [0, H, 0]);
 
   SHAFTS[p.style](b, shaft, p, d);
-  PLATFORMS[p.style](b, platform, p, d);
-
-  const crewP = crewParams(p);
   const engineP = engineParams(p);
-  const roofed = p.roof && crewP !== null;
-  if (roofed) buildRoof(b, platform, p);
-
   const fittings: Tower['fittings'] = [];
   const lights: Mesh[] = [];
+  // the archers are out of sight in a cabin; the rest stands on an open platform
+  let peak: number | null = null;
+  if (p.weapon === 'archer') peak = buildCabin(b, platform, p, d, lights);
+  else {
+    PLATFORMS[p.style](b, platform, p, d);
+    if (p.weapon === 'lookout' && p.roof) peak = buildBelfry(b, platform, p, d);
+  }
   buildFittings(b, content, p, d, fittings, lights);
 
   let flag: Group | null = null;
   if (p.banner) {
     // on the roof's peak, or a pole at the back of the platform
-    const pole = group(platform, 'pole', roofed ? [0, (HEADROOM + 0.65) * S, 0] : [0, 0, -0.85 * deck]);
-    const h = (roofed ? 0.6 : 1.9) * S;
+    const pole = group(platform, 'pole', peak !== null ? [0, peak - 0.1 * S, 0] : [0, 0, -0.85 * deck]);
+    const h = (peak !== null ? 0.7 : 1.9) * S;
     b.cylinder(pole, 'wood', 0.035 * S, h, [0, h / 2, 0], [0, 0, 0], 6);
     flag = group(pole, 'flag', [0, h - 0.03 * S, 0]);
     b.box(flag, 'team', [0.04, 0.32 * S, 0.5 * S], [0, -0.16 * S, -0.26 * S]);
   }
 
   const turret = group(body, 'turret', [0, H, 0]);
-  let crew: Humanoid | null = null;
   let engine: WeaponRig | null = null;
-  let magic: MagicRig | null = null;
-  let shotY = 1.1 * S;
-  if (crewP) {
-    crew = buildHumanoid(crewP, mats);
-    crew.root.scale.setScalar(S);
-    turret.add(crew.root);
-  } else if (engineP) {
+  let rig: TopRig | null = null;
+  let shotY: number;
+  if (engineP) {
     // as long as the platform, so a cannon's muzzle clears the parapet
     const dims = { ...vehicleDims(engineP), length: (p.weapon === 'cannon' ? 2 : 1.9) * deck, deckY: 0 };
     engine = buildWeaponRig(b, turret, engineP, dims);
     shotY = 0.6 * S;
   } else {
-    magic = p.weapon === 'flame' ? buildFire(b, turret, p) : buildCrystal(b, turret, p);
-    shotY = magic.y;
+    const build = { lookout: buildBeacon, archer: buildArrow, arcane: buildCrystal, flame: buildFire }[p.weapon as 'lookout' | 'archer' | 'arcane' | 'flame'];
+    rig = build(b, turret, p);
+    shotY = rig.y;
   }
 
   const foundation = group(base, 'foundation');
@@ -166,7 +162,7 @@ export function buildTower(p: TowerParams, mats: MaterialLibrary): Tower {
     return { mesh, r: timber ? 0.4 * r : r, up: up * foot * (timber ? 0.5 : 1) };
   });
 
-  return { root, body, base, lean, shaft, platform, turret, crew, engine, magic, fittings, lights, flag, foundation, scaffold, stakes, rubble, dims: d, shotHeight: H + shotY, fixedBase: p.fixedBase, size: S };
+  return { root, body, base, lean, shaft, platform, turret, engine, rig, fittings, lights, flag, foundation, scaffold, stakes, rubble, dims: d, shotHeight: H + shotY, fixedBase: p.fixedBase, size: S };
 }
 
 // --- shafts: from the ground to the platform's floor --------------------------------
@@ -318,24 +314,85 @@ const PLATFORMS: Record<TowerStyle, PartFn> = {
   },
 };
 
-/** A small roof on four posts, a crown of leaves on an elf's. */
-function buildRoof(b: PartBuilder, platform: Group, p: TowerParams): void {
+// --- cabin, belfry and roofs --------------------------------------------------------
+
+/** Sides of what stands on top, following the shaft's. */
+const SIDES: Record<TowerStyle, number> = { stone: 8, wood: 4, orc: 6, undead: 4, elf: 8 };
+
+/** The archers' closed cabin, jutting out over the shaft, slits on every side. Returns the height of its roof's peak, or null if it's open to the sky. */
+function buildCabin(b: PartBuilder, platform: Group, p: TowerParams, { neck, deck }: TowerDims, lights: Mesh[]): number | null {
   const S = p.size;
-  const eaves = HEADROOM * S;
-  const r = 0.68 * S;
-  const roof = group(platform, 'roof');
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) b.box(roof, p.style === 'undead' || p.style === 'orc' ? 'hair' : p.trim, [0.08 * S, eaves, 0.08 * S], [sx * 0.52 * S, eaves / 2, sz * 0.52 * S]);
-  if (p.style === 'elf') {
-    for (let k = 0; k < 6; k++) {
-      const a = k * 60 * DEG;
-      b.mesh(roof, new IcosahedronGeometry(0.4 * S, 0), k % 2 ? 'scales' : p.roofColor, [0.5 * S * Math.sin(a), eaves + 0.12 * S, 0.5 * S * Math.cos(a)]).scale.y = 0.7;
+  const n = SIDES[p.style];
+  const r = { stone: 1, wood: 0.92, orc: 0.98, undead: 0.84, elf: 0.92 }[p.style] * deck;
+  const h = CABIN * S;
+  // timber between stone corners on a stone tower, else boards or hides framed in the trim
+  const [panel, frame] = p.style === 'stone' ? [p.trim, p.walls] : [p.walls, p.trim];
+  const g = group(platform, 'cabin');
+  const half = r * Math.tan(Math.PI / n);
+
+  prism(b, g, frame, n, r + 0.1 * S, r + 0.04 * S, 0.18 * S, -0.06 * S);
+  prism(b, g, panel, n, r, 0.95 * r, h, 0);
+  prism(b, g, frame, n, r + 0.05 * S, r + 0.05 * S, 0.12 * S, h - 0.12 * S);
+  for (let k = 0; k < n; k++) {
+    const side = group(g, 'wall', [0, 0, 0], (k * 360) / n);
+    for (const x of n === 4 ? [-0.52 * r, 0, 0.52 * r] : [0]) {
+      b.box(side, frame, [0.3 * S, 0.62 * S, 0.1 * S], [x, 0.58 * S, r]);
+      b.box(side, 'dark', [0.17 * S, 0.5 * S, 0.14 * S], [x, 0.58 * S, r]);
+      const pane = b.box(side, p.light, [0.1 * S, 0.42 * S, 0.17 * S], [x, 0.58 * S, r]);
+      pane.name = 'glow';
+      lights.push(pane);
     }
-    b.mesh(roof, new IcosahedronGeometry(0.6 * S, 0), p.roofColor, [0, eaves + 0.4 * S, 0]).scale.y = 0.75;
-    return;
+    const corner = group(g, 'corner', [0, 0, 0], ((k + 0.5) * 360) / n);
+    const out = Math.hypot(r, half);
+    b.box(corner, frame, [0.17 * S, h, 0.17 * S], [0, h / 2, out - 0.05 * S]);
+    // struts from the open frame's legs
+    if (p.style === 'wood') beam(b, corner, p.trim, 0.11 * S, [0, -0.65 * S, neck * 1.27], [0, 0, out - 0.08 * S]);
+    if (p.style === 'orc') spike(b, corner, 'bone', 0.1 * S, 0.5 * S, out, 0, 0, 50);
+    if (p.style === 'undead') {
+      // claws gripping the corners
+      beam(b, corner, p.trim, 0.15 * S, [0, -0.3 * S, neck * 1.4], [0, 0.35 * S, out + 0.3 * S]);
+      b.mesh(corner, new ConeGeometry(0.11 * S, 0.85 * S, 5).translate(0, 0.4 * S, 0), p.trim, [0, 0.3 * S, out + 0.3 * S], [-16, 0, 0]);
+    }
   }
-  const sides = p.style === 'stone' ? 8 : p.style === 'orc' ? 6 : 4;
-  prism(b, roof, p.trim, sides, r, r, 0.08 * S, eaves - 0.04 * S);
-  prism(b, roof, p.roofColor, sides, 0.02 * S, r + 0.06 * S, 0.75 * S, eaves);
+
+  const top = group(g, 'top', [0, h, 0]);
+  if (p.roof) return h + buildRoof(b, top, p, r);
+  prism(b, top, 'dark', n, r - 0.1 * S, r - 0.1 * S, 0.04 * S, 0);
+  battlements(b, top, p, n, r + 0.04 * S);
+  return null;
+}
+
+/** A roof on open posts over a lookout's beacon. Returns the height of its peak. */
+function buildBelfry(b: PartBuilder, platform: Group, p: TowerParams, { deck }: TowerDims): number {
+  const S = p.size;
+  const g = group(platform, 'belfry');
+  const r = 0.68 * deck;
+  const h = BELFRY * S;
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) b.box(g, p.trim, [0.13 * S, h, 0.13 * S], [sx * 0.6 * deck, h / 2, sz * 0.6 * deck]);
+  return h + buildRoof(b, group(g, 'top', [0, h, 0]), p, r);
+}
+
+/** A steep roof flaring out at the eaves, over walls `r` from the middle; a crown of leaves on an elf's. Returns its height. */
+function buildRoof(b: PartBuilder, top: Group, p: TowerParams, r: number): number {
+  const S = p.size;
+  const n = SIDES[p.style];
+  if (p.style === 'elf') {
+    for (let k = 0; k < 8; k++) {
+      const a = (k + 0.5) * 45 * DEG;
+      b.mesh(top, new IcosahedronGeometry(0.5 * r, 0), k % 2 ? 'scales' : p.roofColor, [0.75 * r * Math.sin(a), 0.14 * S, 0.75 * r * Math.cos(a)]).scale.y = 0.65;
+    }
+    b.mesh(top, new IcosahedronGeometry(0.8 * r, 0), p.roofColor, [0, 0.55 * S, 0]).scale.y = 0.8;
+    return 0.55 * S + 0.6 * r;
+  }
+  const skirt = 0.32 * S;
+  const spire = (p.style === 'undead' ? 1.35 : 1) * S;
+  const eaves = r + 0.2 * S;
+  prism(b, top, p.trim, n, eaves, eaves, 0.08 * S, -0.06 * S);
+  prism(b, top, p.roofColor, n, 0.7 * r, eaves, skirt, 0.02 * S);
+  prism(b, top, p.roofColor, n, 0.04 * S, 0.7 * r, spire, 0.02 * S + skirt);
+  // tusks round an orc's eaves
+  if (p.style === 'orc') for (let k = 0; k < n; k++) spike(b, top, 'bone', 0.08 * S, 0.42 * S, 1.1 * eaves, 0, (k + 0.5) * 60, 35);
+  return 0.02 * S + skirt + spire;
 }
 
 // --- on the walls ---------------------------------------------------------------
@@ -396,7 +453,7 @@ function buildFittings(b: PartBuilder, content: Group, p: TowerParams, d: TowerD
 // --- magic -----------------------------------------------------------------------
 
 /** A crystal floating over a pedestal, shards circling it; it swells before it shoots. */
-function buildCrystal(b: PartBuilder, turret: Group, p: TowerParams): MagicRig {
+function buildCrystal(b: PartBuilder, turret: Group, p: TowerParams): TopRig {
   const S = p.size;
   b.taper(turret, p.trim, 0.2 * S, 0.34 * S, 0.45 * S, [0, 0.22 * S, 0]);
   b.taper(turret, p.trim, 0.34 * S, 0.2 * S, 0.12 * S, [0, 0.5 * S, 0]);
@@ -426,7 +483,7 @@ function buildCrystal(b: PartBuilder, turret: Group, p: TowerParams): MagicRig {
 }
 
 /** A fire in an iron bowl; it roars up before it hurls a fireball. */
-function buildFire(b: PartBuilder, turret: Group, p: TowerParams): MagicRig {
+function buildFire(b: PartBuilder, turret: Group, p: TowerParams): TopRig {
   const S = p.size;
   b.taper(turret, p.metal, 0.22 * S, 0.4 * S, 0.3 * S, [0, 0.15 * S, 0]);
   b.taper(turret, p.metal, 0.72 * S, 0.3 * S, 0.4 * S, [0, 0.5 * S, 0]);
@@ -449,6 +506,36 @@ function buildFire(b: PartBuilder, turret: Group, p: TowerParams): MagicRig {
       tongues.forEach((tongue, k) => (tongue.scale.y = S * ((k === 5 ? 1 : 0.65) + 0.18 * Math.sin((phase + k * 0.38) * 2 * Math.PI) + 0.35 * charge)));
     },
   };
+}
+
+/** A small fire on a post, burning for a lookout to be seen by. */
+function buildBeacon(b: PartBuilder, turret: Group, p: TowerParams): TopRig {
+  const S = p.size;
+  b.cylinder(turret, p.trim, 0.09 * S, 0.4 * S, [0, 0.2 * S, 0], [0, 0, 0], 6);
+  b.taper(turret, p.metal, 0.34 * S, 0.14 * S, 0.22 * S, [0, 0.45 * S, 0]);
+  const fire = group(turret, 'fire', [0, 0.52 * S, 0]);
+  b.mesh(fire, new IcosahedronGeometry(0.24 * S, 0), p.light, [0, 0.08 * S, 0]);
+  const tongue = b.mesh(fire, new ConeGeometry(0.2 * S, 1, 5).translate(0, 0.5, 0), p.light, [0, 0.1 * S, 0]);
+  return {
+    y: 0.7 * S,
+    shot: group(turret, 'shot'),
+    pose: (power, _charge, phase) => {
+      fire.visible = power > 0.01;
+      fire.scale.setScalar(Math.max(0.01, power));
+      tongue.scale.y = S * (0.5 + 0.1 * Math.sin(phase * 2 * Math.PI));
+    },
+  };
+}
+
+/** The arrow, or an orc's heavier spear, that flies out of the cabin; nothing else of the archers shows. */
+function buildArrow(b: PartBuilder, turret: Group, p: TowerParams): TopRig {
+  const S = p.size;
+  const k = p.style === 'orc' ? 1.35 : 1;
+  const shot = group(turret, 'shot');
+  b.box(shot, 'tawny', [0.07 * k * S, 0.07 * k * S, 0.8 * k * S]);
+  b.mesh(shot, new ConeGeometry(0.11 * k * S, 0.26 * k * S, 4), p.metal, [0, 0, 0.5 * k * S], [90, 0, 0]);
+  if (k === 1) for (const turn of [0, 90]) b.box(shot, 'bone', [0.22 * S, 0.03 * S, 0.2 * S], [0, 0, -0.34 * S], [0, 0, turn]);
+  return { y: 0.6 * S, shot, pose: () => {} };
 }
 
 // --- on the ground -----------------------------------------------------------------
@@ -519,11 +606,10 @@ export function applyTowerPose(tw: Tower, pose: TowerPose): void {
 
   tw.turret.visible = finished && fall < 0.5;
   tw.turret.position.y = top;
-  if (tw.crew && pose.crew) applyPose(tw.crew, pose.crew);
   if (tw.engine && pose.engine) poseWeapon(tw.engine, pose.engine, fall);
-  if (tw.magic) {
-    tw.magic.pose(pose.power, pose.charge, pose.phase);
-    const { shot, y } = tw.magic;
+  if (tw.rig) {
+    tw.rig.pose(pose.power, pose.charge, pose.phase);
+    const { shot, y } = tw.rig;
     shot.visible = pose.shot !== undefined;
     shot.position.set(0, y, (pose.shot ?? 0) * (tw.dims.deck + 0.9 * S));
   }
@@ -555,6 +641,5 @@ export function towerDecay(p: TowerParams): DecayRecipe {
 }
 
 export function disposeTower(tw: Tower): void {
-  if (tw.crew) disposeHumanoid(tw.crew);
   disposeTree(tw.root);
 }

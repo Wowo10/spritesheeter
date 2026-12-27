@@ -70,7 +70,7 @@ With **type** set to `beast`, the unit is a four-legged animal, or a spider. Pre
 - **magic breath:** the beast spits its spell in `cast` and breathes a steady stream of it in `channel`
 - **opacity, glowing eyes, ground shadow:** as for humanoids. A see-through beast fades away when it dies.
 
-Beasts fill the same sheet rows as humanoids: `attack` is a bite, `cast` is a roar (or spitting the spell, with magic breath), `death` keels over, `channel` is a snarling crouch (or the breath stream), `hit` is a yelp and recoil, `run` is a gallop (or a fast scramble for sprawled beasts), `work` digs with the front paws, `carry` plods along with packs on its back, and `taunt` rears up pawing the air (sprawled beasts snap and lash the tail instead; winged ones spread their wings). `decay` rots the body to a skeleton, leaving the horns, tusks, beak and any metal barding. Long beasts like crocodiles nearly fill a 32 px frame; use 48 px or larger to give them room.
+Beasts fill the same sheet rows as humanoids, apart from the extra spells: `attack` is a bite, `cast` is a roar (or spitting the spell, with magic breath), `death` keels over, `channel` is a snarling crouch (or the breath stream), `hit` is a yelp and recoil, `run` is a gallop (or a fast scramble for sprawled beasts), `work` digs with the front paws, `carry` plods along with packs on its back, and `taunt` rears up pawing the air (sprawled beasts snap and lash the tail instead; winged ones spread their wings). `decay` rots the body to a skeleton, leaving the horns, tusks, beak and any metal barding. Long beasts like crocodiles nearly fill a 32 px frame; use 48 px or larger to give them room.
 
 ### Mounted units
 
@@ -298,7 +298,7 @@ Use **show** to switch between the procedural unit and the loaded model.
 
 ### Animation
 
-Pick which animation to **preview**, and set the frame count (1–12) for each one: `idle`, `walk`, `attack`, `cast`, `death`, `channel`, `hit`, `run`, `work`, `carry`, `taunt`, `build` and `decay`. A row the unit doesn't have (`build` for anything but a building, landmark or tower) is left out of its sheet.
+Pick which animation to **preview**, and set the frame count (1–12) for each one: `idle`, `walk`, `attack`, `cast`, `death`, `channel`, `hit`, `run`, `work`, `carry`, `taunt`, `build`, `decay`, `summon`, `raise`, `nova`, `buff`, `zap`, `slam` and `curse`. The last seven are extra spells, only for humanoids and riders. A row the unit doesn't have (`build` for anything but a building, landmark or tower) is left out of its sheet.
 
 - `channel`: a looping, sustained spell pose.
 - `hit`: a quick flinch when the unit takes damage, ending back in its stance.
@@ -398,7 +398,7 @@ A custom model isn't included in the link, because its file can't travel in a UR
 
 ## Exporting
 
-The **Export** folder has a checkbox for each animation. Only the checked ones go into the exported sheet, packed top to bottom without gaps. By default that's `idle`, `walk`, `attack`, `death` and `build`. Check `cast` and `channel` for spellcasters, `work` and `carry` for workers, `work` and `hit` for buildings, landmarks and obstacles, `hit` for towers, and `decay` for corpses that rot away. The previews always show every animation. The checkboxes are saved in share links too.
+The **Export** folder has a checkbox for each animation. Only the checked ones go into the exported sheet, packed top to bottom without gaps. By default that's `idle`, `walk`, `attack`, `death` and `build`. Check `cast`, `channel` and the other spells for spellcasters, `work` and `carry` for workers, `work` and `hit` for buildings, landmarks and obstacles, `hit` for towers, and `decay` for corpses that rot away. The previews always show every animation. The checkboxes are saved in share links too.
 
 - **💾 export PNG + JSON:** writes `<name>-<team>.png` in the selected **team color**, plus `<name>.json`. The PNG is indexed: its palette is the JSON's `palette`, so a game can recolour a team by swapping 4 palette entries.
 - **team mask:** also writes `<name>-team-mask.png`: the team-coloured pixels alone, grey per shade, for recolouring in a shader. It's saved in share links.

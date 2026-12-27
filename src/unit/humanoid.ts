@@ -332,7 +332,11 @@ export function buildHumanoid(p: UnitParams, mats: MaterialLibrary): Humanoid {
   fx.name = 'fx';
   fx.visible = false;
   body.add(fx);
-  b.mesh(fx, new IcosahedronGeometry(0.17, 0), p.magic);
+  // a node of its own, so a ring can do without it
+  const orb = new Group();
+  orb.name = 'orb';
+  fx.add(orb);
+  b.mesh(orb, new IcosahedronGeometry(0.17, 0), p.magic);
   // sparks around the orb: a tilted ring of small cubes
   for (let i = 0; i < 4; i++) {
     const a = (i / 4) * Math.PI * 2;
@@ -393,7 +397,8 @@ export function applyPose(unit: Humanoid, pose: Pose): void {
   if (pose.fx) {
     unit.fx.position.set(...pose.fx.pos);
     unit.fx.scale.setScalar(Math.max(scale, 0.01));
-    unit.fx.rotation.z = (pose.fx.spin ?? 0) * DEG;
+    unit.fx.rotation.set(pose.fx.ring ? Math.PI / 2 : 0, 0, (pose.fx.spin ?? 0) * DEG);
+    unit.fx.getObjectByName('orb')!.scale.setScalar(pose.fx.ring ? 0 : 1);
   }
 }
 

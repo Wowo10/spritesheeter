@@ -40,9 +40,15 @@ export interface Pose {
   turn?: number;
   /**
    * Spell effect: position relative to the unit origin (facing +Z), size, and turn of its sparks
-   * around the facing axis in degrees; hidden when absent.
+   * around the facing axis in degrees (the vertical one for a ring); hidden when absent.
    */
-  fx?: { pos: [number, number, number]; scale: number; spin?: number };
+  fx?: {
+    pos: [number, number, number];
+    scale: number;
+    spin?: number;
+    /** Only the sparks, lying flat as a ring around the position. */
+    ring?: boolean;
+  };
   /** How much of the sprite is drawn, 0-1, as an ordered dither; 1 when absent. */
   opacity?: number;
   /** A sack slung over this shoulder, held by the hand on that side; hidden when absent. */

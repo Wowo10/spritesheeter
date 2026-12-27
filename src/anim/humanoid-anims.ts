@@ -310,7 +310,7 @@ const RUN: Record<Gait, AnimationDef['pose']> = { walk: run, float: floatRun, sh
  * Gait on top of the stationary animations: floaters attack and cast in mid-air with their
  * legs dangling; shamblers do it hunched over, and lunge with the head to bite.
  */
-function withGait(name: 'attack' | 'cast' | 'channel' | 'hit' | 'work' | 'taunt', pose: AnimationDef['pose']): AnimationDef['pose'] {
+function withGait(name: 'attack' | 'cast' | 'channel' | 'hit' | 'work' | 'taunt' | 'summon' | 'raise' | 'nova' | 'buff' | 'zap' | 'slam' | 'curse', pose: AnimationDef['pose']): AnimationDef['pose'] {
   return (t, unit, hipHeight) => {
     const p = pose(t, unit, hipHeight);
     if (unit.gait === 'float') {
@@ -1378,6 +1378,257 @@ function taunt(t: number, unit: UnitParams): Pose {
   return { joints, hips: [0, -0.02 - 0.02 * shout, -0.02 * shout] };
 }
 
+// --- more spells ------------------------------------------------------------
+
+/** A moment of an arm's gesture: time, shoulder, elbow. */
+type ArmKey = [t: number, shoulder: JointRot, elbow: JointRot];
+
+/**
+ * Moves an arm from its rest through `ks` and back. `upright` (0-1 over time) turns the wrist
+ * toward holding the item upright, as in cast (see CAST_WRIST).
+ */
+function gesture(joints: Joints, unit: UnitParams, h: Hand, t: number, ks: ArmKey[], upright: number): void {
+  const kind = kinds(unit)[h];
+  const rest = restArm(unit, kind);
+  const all: ArmKey[] = [[0, rest.shoulder, rest.elbow], ...ks, [1, rest.shoulder, rest.elbow]];
+  const shoulder = rotKeys(t, all.map(([kt, s]) => [kt, s]));
+  const elbow = rotKeys(t, all.map(([kt, , e]) => [kt, e]));
+  const target = CAST_WRIST[kind];
+  const wrist = target === undefined ? rest.hand[0] : target - shoulder[0] - elbow[0];
+  setArm(joints, h, { shoulder, elbow, hand: [rest.hand[0] + (wrist - rest.hand[0]) * upright, 0, 0] });
+}
+
+/** The hand a one-armed spell uses: the one on a two-hander, else one holding a `preferred` kind, else the right. */
+function spellHand(unit: UnitParams, preferred: ItemKind[]): Hand {
+  const k = kinds(unit);
+  const order: Hand[] = ['R', 'L'];
+  return order.find((h) => k[h] === 'heavy') ?? order.find((h) => preferred.includes(k[h])) ?? 'R';
+}
+
+const FOCUS: ItemKind[] = ['staff', 'orb', 'chop', 'thrust'];
+
+function spellDims(unit: UnitParams, hipHeight: number): { shoulderY: number; reach: number } {
+  const dims = bodyDims(unit);
+  return { shoulderY: hipHeight + 0.06 + dims.torsoLen, reach: dims.upperArm + dims.forearm };
+}
+
+/** Drops to one knee and slaps the ground, the spell spreading out in a ring from the hand. */
+function summon(t: number, unit: UnitParams, hipHeight: number): Pose {
+  const lead = spellHand(unit, ['none']);
+  const down = keys(t, [[0, 0], [0.2, 0.15], [0.4, 1], [0.8, 1], [1, 0]]);
+  const joints: Joints = armStance(unit);
+  gesture(joints, unit, lead, t, [
+    [0.2, [150, 0, 20], [50, 0, 0]],
+    [0.4, [70, 0, 4], [5, 0, 0]],
+    [0.8, [70, 0, 4], [5, 0, 0]],
+  ], 0);
+  gesture(joints, unit, otherHand(lead), t, [
+    [0.2, [20, 0, 30], [40, 0, 0]],
+    [0.4, [10, 0, 35], [50, 0, 0]],
+    [0.8, [10, 0, 35], [50, 0, 0]],
+  ], 0);
+  const legs: Joints = {
+    hipL: [4 + 76 * down, 0, 8],
+    kneeL: [-6 - 84 * down, 0, 0],
+    hipR: [-4 - 6 * down, 0, 6],
+    kneeR: [-6 - 89 * down, 0, 0],
+  };
+  Object.assign(joints, mirrorSides(legs, lead === 'L' ? 'R' : 'L'));
+  joints.spine = [-3 - 40 * down, 0, 0];
+  joints.head = [30 * down, 0, 0];
+  return {
+    joints,
+    hips: [0, -0.03 - 0.4 * hipHeight * down, 0],
+    fx: {
+      pos: [-0.12 * sgn(lead), 0.06, 0.45],
+      scale: keys(t, [[0, 0], [0.25, 0], [0.4, 1.2], [0.6, 2.2], [0.8, 2.8], [1, 0]]),
+      spin: 120 * t,
+      ring: true,
+    },
+  };
+}
+
+/** Lifts both palms slowly, as against a weight, hauling up what rises in front; trembles at the top. */
+function raise(t: number, unit: UnitParams, hipHeight: number): Pose {
+  const { shoulderY } = spellDims(unit, hipHeight);
+  const joints: Joints = { ...armStance(unit), hipL: [8, 0, 14], hipR: [-6, 0, 14], kneeL: [-14, 0, 0], kneeR: [-12, 0, 0] };
+  const upright = keys(t, [[0, 0], [0.15, 1], [0.85, 1], [1, 0]]);
+  for (const h of HANDS) {
+    gesture(joints, unit, h, t, [
+      [0.15, [20, 0, 30], [40, 0, 0]],
+      [0.45, [70, 0, 25], [50, 0, 0]],
+      [0.65, [125, 0, 22], [30, 0, 0]],
+      [0.72, [115, 0, 26], [42, 0, 0]],
+      [0.85, [145, 0, 20], [15, 0, 0]],
+    ], upright);
+  }
+  const lift = keys(t, [[0, 0], [0.15, 0], [0.85, 1], [1, 0]]);
+  joints.spine = [-12 * (1 - lift) + 8 * lift, 0, 0];
+  joints.head = [-8 + 24 * lift, 0, 0];
+  return {
+    joints,
+    hips: [0, -0.1 + 0.07 * lift, 0],
+    fx: {
+      pos: [0, keys(t, [[0, 0.1], [0.15, 0.15], [0.85, shoulderY + 0.2], [1, shoulderY + 0.3]]), 0.65],
+      scale: keys(t, [[0, 0], [0.15, 0.4], [0.65, 1.1], [0.85, 1.6], [1, 0]]),
+      spin: 180 * t,
+    },
+  };
+}
+
+/** Curls up with arms crossed, then flings them wide as a ring bursts out around the waist. */
+function nova(t: number, unit: UnitParams, hipHeight: number): Pose {
+  const joints: Joints = { ...armStance(unit), hipL: [10, 0, 10], hipR: [-8, 0, 10] };
+  for (const h of HANDS) {
+    gesture(joints, unit, h, t, [
+      [0.2, [50, 0, -20], [100, 0, 0]],
+      [0.4, [60, 0, -35], [120, 0, 0]],
+      [0.6, [15, 0, 95], [5, 0, 0]],
+      [0.8, [20, 0, 80], [10, 0, 0]],
+    ], 0);
+  }
+  const curl = keys(t, [[0, 0], [0.4, 1], [0.6, 0], [1, 0]]);
+  const burst = keys(t, [[0, 0], [0.4, 0], [0.6, 1], [0.8, 0.8], [1, 0]]);
+  joints.kneeL = [-6 - 40 * curl, 0, 0];
+  joints.kneeR = [-6 - 40 * curl, 0, 0];
+  joints.spine = [-3 - 24 * curl + 15 * burst, 0, 0];
+  joints.head = [-22 * curl + 18 * burst, 0, 0];
+  return {
+    joints,
+    hips: [0, -0.03 - 0.13 * curl + 0.05 * burst, 0],
+    fx: {
+      pos: [0, hipHeight + 0.15, 0],
+      scale: keys(t, [[0, 0], [0.4, 0], [0.6, 2], [0.8, 3.4], [1, 0]]),
+      spin: 90 * t,
+      ring: true,
+    },
+  };
+}
+
+/** Raises one hand to the sky and holds it; the blessing gathers overhead and settles over the body. */
+function buff(t: number, unit: UnitParams, hipHeight: number): Pose {
+  const { shoulderY, reach } = spellDims(unit, hipHeight);
+  const lead = spellHand(unit, FOCUS);
+  const up = keys(t, [[0, 0], [0.25, 1], [0.75, 1], [1, 0]]);
+  const joints: Joints = { ...armStance(unit), ...LEGS_REST };
+  gesture(joints, unit, lead, t, [
+    [0.25, [170, 0, 8], [5, 0, 0]],
+    [0.75, [170, 0, 8], [5, 0, 0]],
+  ], up);
+  // the other hand to the heart
+  gesture(joints, unit, otherHand(lead), t, [
+    [0.25, [30, 0, -30], [100, 0, 0]],
+    [0.75, [30, 0, -30], [100, 0, 0]],
+  ], 0);
+  joints.spine = [-3 + 9 * up, 0, 0];
+  joints.head = [24 * up, 0, 0];
+  const falling = t > 0.5;
+  return {
+    joints,
+    hips: [0, -0.03 + 0.03 * up, 0],
+    fx: {
+      pos: [0, keys(t, [[0, shoulderY + reach], [0.4, shoulderY + reach + 0.25], [0.6, shoulderY + 0.35], [0.8, hipHeight * 0.6], [1, 0.1]]), 0],
+      scale: keys(t, [[0, 0], [0.2, 0.5], [0.4, 1.1], [0.6, 1.8], [0.8, 2.1], [1, 0]]),
+      spin: 180 * t,
+      ring: falling,
+    },
+  };
+}
+
+/** A quick one-handed jab with a short step in: no gathering, a small spark straight off the hand. */
+function zap(t: number, unit: UnitParams, hipHeight: number): Pose {
+  const { shoulderY, reach } = spellDims(unit, hipHeight);
+  const lead = spellHand(unit, FOCUS);
+  const out = keys(t, [[0, 0], [0.25, 0], [0.5, 1], [0.75, 1], [1, 0]]);
+  const joints: Joints = armStance(unit);
+  gesture(joints, unit, lead, t, [
+    [0.25, [10, 0, 14], [115, 0, 0]],
+    [0.5, [95, 0, -8], [0, 0, 0]],
+    [0.75, [90, 0, -6], [8, 0, 0]],
+  ], 0);
+  const legs: Joints = {
+    hipL: [4 - 16 * out, 0, 6],
+    kneeL: [-6 - 6 * out, 0, 0],
+    hipR: [-4 + 30 * out, 0, 6],
+    kneeR: [-6 - 22 * out, 0, 0],
+  };
+  Object.assign(joints, mirrorSides(legs, lead));
+  const wind = keys(t, [[0, 0], [0.25, -18], [0.5, 22], [0.75, 18], [1, 0]]);
+  joints.spine = [-3 - 8 * out, wind * sgn(lead), 0];
+  joints.head = [0, -wind * sgn(lead) * 0.7, 0];
+  return {
+    joints,
+    hips: [0, -0.03 - 0.03 * out, 0.1 * out],
+    fx: {
+      pos: [-0.12 * sgn(lead), shoulderY - 0.05, keys(t, [[0, 0.2], [0.25, 0.25], [0.5, reach + 0.25], [0.75, reach + 0.8], [1, reach + 1.2]])],
+      scale: keys(t, [[0, 0], [0.25, 0], [0.5, 0.8], [0.75, 0.6], [1, 0]]),
+      spin: 360 * t,
+    },
+  };
+}
+
+/** Leaps with arms overhead and lands driving them down, a shockwave ringing out at the feet. */
+function slam(t: number, unit: UnitParams): Pose {
+  const joints: Joints = armStance(unit);
+  const upright = keys(t, [[0, 0], [0.2, 1], [0.8, 1], [1, 0]]);
+  for (const h of HANDS) {
+    gesture(joints, unit, h, t, [
+      [0.2, [70, 0, -10], [90, 0, 0]],
+      [0.4, [170, 0, -8], [20, 0, 0]],
+      [0.6, [45, 0, -10], [15, 0, 0]],
+      [0.8, [40, 0, -10], [20, 0, 0]],
+    ], upright);
+  }
+  const tuck: [number, number][] = [[0, 4], [0.2, 35], [0.4, 30], [0.6, 40], [0.8, 35], [1, 4]];
+  const bend: [number, number][] = [[0, -6], [0.2, -60], [0.4, -80], [0.6, -70], [0.8, -60], [1, -6]];
+  joints.hipL = [keys(t, tuck), 0, 10];
+  joints.hipR = [keys(t, tuck) - 20, 0, 10];
+  joints.kneeL = [keys(t, bend), 0, 0];
+  joints.kneeR = [keys(t, bend), 0, 0];
+  joints.spine = [keys(t, [[0, -3], [0.2, -15], [0.4, 14], [0.6, -30], [0.8, -26], [1, -3]]), 0, 0];
+  joints.head = [keys(t, [[0, 0], [0.4, 12], [0.6, 16], [1, 0]]), 0, 0];
+  return {
+    joints,
+    hips: [0, keys(t, [[0, -0.03], [0.2, -0.14], [0.4, 0.35], [0.6, -0.18], [0.8, -0.15], [1, -0.03]]), keys(t, [[0, 0], [0.4, 0.05], [0.6, 0.12], [0.8, 0.1], [1, 0]])],
+    fx: {
+      pos: [0, 0.06, 0.25],
+      scale: keys(t, [[0, 0], [0.45, 0], [0.6, 1.6], [0.8, 3.2], [1, 0]]),
+      spin: 90 * t,
+      ring: true,
+    },
+  };
+}
+
+/** Reaches out to seize the target, then drags what it takes back into the chest, twisting away. */
+function curse(t: number, unit: UnitParams, hipHeight: number): Pose {
+  const { shoulderY, reach } = spellDims(unit, hipHeight);
+  const lead = spellHand(unit, ['none', 'orb']);
+  const joints: Joints = { ...armStance(unit), hipL: [12, 0, 10], hipR: [-10, 0, 10], kneeL: [-16, 0, 0], kneeR: [-12, 0, 0] };
+  gesture(joints, unit, lead, t, [
+    [0.2, [90, 0, -8], [5, 0, 0]],
+    [0.4, [95, 0, -10], [0, 0, 0]],
+    [0.6, [60, 0, 0], [70, 0, 0]],
+    [0.8, [30, 0, -15], [115, 0, 0]],
+  ], 0);
+  gesture(joints, unit, otherHand(lead), t, [
+    [0.2, [-10, 0, 25], [40, 0, 0]],
+    [0.8, [15, 0, 30], [60, 0, 0]],
+  ], 0);
+  const twist = keys(t, [[0, 0], [0.2, 15], [0.4, 18], [0.8, -25], [1, 0]]);
+  joints.spine = [keys(t, [[0, -3], [0.2, -20], [0.4, -22], [0.8, 8], [1, -3]]), twist * sgn(lead), 0];
+  joints.head = [keys(t, [[0, 0], [0.2, 10], [0.8, -10], [1, 0]]), -twist * sgn(lead) * 0.6, 0];
+  return {
+    joints,
+    hips: [0, -0.07, keys(t, [[0, 0], [0.4, 0.05], [0.8, -0.07], [1, 0]])],
+    // starts at the target and travels back to the chest
+    fx: {
+      pos: [0, shoulderY - 0.1, keys(t, [[0, reach + 1], [0.2, reach + 0.9], [0.4, reach + 0.8], [0.8, 0.35], [1, 0.25]])],
+      scale: keys(t, [[0, 0], [0.2, 0.5], [0.4, 1], [0.6, 1.2], [0.8, 0.9], [1, 0]]),
+      spin: -270 * t,
+    },
+  };
+}
+
 // --- cape: secondary motion layered on top of every animation -----------------
 
 /** How far the cape and its lower half lift backward (degrees) at time t. */
@@ -1411,6 +1662,34 @@ const CAPE: Record<string, CapeMotion> = {
   // swings out behind as the body bends into the blow
   work: (t) => [keys(t, [[0, 6], [0.35, 4], [0.6, 16], [0.8, 12], [1, 6]]), keys(t, [[0, 4], [0.6, 8], [0.8, 14], [1, 4]])],
   taunt: (t) => [keys(t, [[0, 5], [0.25, 14], [0.55, 18], [1, 5]]), keys(t, [[0, 3], [0.4, 12], [0.7, 14], [1, 3]])],
+  summon: (t) => [
+    keys(t, [[0, 5], [0.4, 30], [0.8, 8], [1, 5]]),
+    keys(t, [[0, 3], [0.4, 22], [0.6, 26], [1, 3]]),
+  ],
+  raise: (t) => [
+    keys(t, [[0, 5], [0.45, 14], [0.85, 34], [1, 5]]),
+    keys(t, [[0, 3], [0.45, 8], [0.85, 28], [1, 3]]),
+  ],
+  nova: (t) => [
+    keys(t, [[0, 5], [0.4, 3], [0.6, 42], [1, 5]]),
+    keys(t, [[0, 3], [0.4, 2], [0.6, 30], [0.8, 36], [1, 3]]),
+  ],
+  buff: (t) => [
+    keys(t, [[0, 5], [0.4, 18], [0.75, 24], [1, 5]]),
+    keys(t, [[0, 3], [0.4, 12], [0.75, 20], [1, 3]]),
+  ],
+  zap: (t) => [
+    keys(t, [[0, 5], [0.5, 22], [1, 6]]),
+    keys(t, [[0, 3], [0.5, 14], [0.75, 18], [1, 4]]),
+  ],
+  slam: (t) => [
+    keys(t, [[0, 5], [0.4, 12], [0.6, 45], [1, 5]]),
+    keys(t, [[0, 3], [0.4, 6], [0.6, 40], [0.8, 20], [1, 3]]),
+  ],
+  curse: (t) => [
+    keys(t, [[0, 5], [0.4, 18], [0.8, 4], [1, 5]]),
+    keys(t, [[0, 3], [0.4, 12], [0.8, 8], [1, 3]]),
+  ],
   // weighed down by the sack, it barely lifts
   carry: (t) => [6 + 4 * Math.abs(Math.sin(t * Math.PI * 2)), 4 + 4 * Math.abs(Math.cos(t * Math.PI * 2))],
 };
@@ -1469,6 +1748,34 @@ const TAIL: Record<string, TailMotion> = {
     [keys(t, [[0, -8], [0.8, -16], [1, -8]]), 0, 0],
   ],
   carry: (t) => TAIL.walk(t),
+  summon: (t) => [
+    [keys(t, [[0, -6], [0.4, -22], [1, -6]]), 0, 0],
+    [keys(t, [[0, -8], [0.6, -18], [1, -8]]), 0, 0],
+  ],
+  raise: (t) => [
+    [keys(t, [[0, -6], [0.85, -18], [1, -6]]), 0, 0],
+    [keys(t, [[0, -8], [0.85, -22], [1, -8]]), 0, 0],
+  ],
+  nova: (t) => [
+    [keys(t, [[0, -6], [0.6, -24], [1, -6]]), 0, 0],
+    [keys(t, [[0, -8], [0.8, -28], [1, -8]]), 0, 0],
+  ],
+  buff: (t) => [
+    [keys(t, [[0, -6], [0.5, -12], [1, -6]]), 0, 0],
+    [keys(t, [[0, -8], [0.6, -16], [1, -8]]), 0, 0],
+  ],
+  zap: (t) => [
+    [keys(t, [[0, -6], [0.5, -24], [1, -6]]), 0, 0],
+    [keys(t, [[0, -8], [0.75, -20], [1, -8]]), 0, 0],
+  ],
+  slam: (t) => [
+    [keys(t, [[0, -6], [0.6, -30], [1, -6]]), 0, 0],
+    [keys(t, [[0, -8], [0.8, -28], [1, -8]]), 0, 0],
+  ],
+  curse: (t) => [
+    [keys(t, [[0, -6], [0.4, -18], [1, -6]]), 0, 0],
+    [keys(t, [[0, -8], [0.8, 6], [1, -8]]), 0, 0],
+  ],
   taunt: (t) => [
     [keys(t, [[0, -6], [0.4, -14], [1, -6]]), 0, 0],
     [keys(t, [[0, -8], [0.55, -18], [1, -8]]), 0, 0],
@@ -1510,12 +1817,12 @@ function withSecondary(name: string, pose: AnimationDef['pose']): AnimationDef['
 
 // new animations go last: rows of sheets games already use must not shift
 // decay isn't posed: it's the end of death, rotting (see sheetRows in main.ts)
-export const ANIMATION_NAMES = ['idle', 'walk', 'attack', 'cast', 'death', 'channel', 'hit', 'run', 'work', 'carry', 'taunt', 'build', 'decay'] as const;
+export const ANIMATION_NAMES = ['idle', 'walk', 'attack', 'cast', 'death', 'channel', 'hit', 'run', 'work', 'carry', 'taunt', 'build', 'decay', 'summon', 'raise', 'nova', 'buff', 'zap', 'slam', 'curse'] as const;
 export type AnimationName = (typeof ANIMATION_NAMES)[number];
 
 export type FrameCounts = Record<AnimationName, number>;
 
-export const DEFAULT_FRAME_COUNTS: FrameCounts = { idle: 4, walk: 5, attack: 5, cast: 6, death: 4, channel: 4, hit: 3, run: 6, work: 5, carry: 5, taunt: 6, build: 8, decay: 4 };
+export const DEFAULT_FRAME_COUNTS: FrameCounts = { idle: 4, walk: 5, attack: 5, cast: 6, death: 4, channel: 4, hit: 3, run: 6, work: 5, carry: 5, taunt: 6, build: 8, decay: 4, summon: 6, raise: 8, nova: 6, buff: 6, zap: 5, slam: 6, curse: 6 };
 
 /** The sheet's animations, top to bottom. */
 export function humanoidAnimations(counts: FrameCounts = DEFAULT_FRAME_COUNTS): AnimationDef[] {
@@ -1531,6 +1838,13 @@ export function humanoidAnimations(counts: FrameCounts = DEFAULT_FRAME_COUNTS): 
     { name: 'work', frames: counts.work, fps: 8, loop: true, pose: withGait('work', work) },
     { name: 'carry', frames: counts.carry, fps: 8, loop: true, pose: carry },
     { name: 'taunt', frames: counts.taunt, fps: 8, loop: false, pose: withGait('taunt', taunt) },
+    { name: 'summon', frames: counts.summon, fps: 8, loop: false, pose: withGait('summon', summon) },
+    { name: 'raise', frames: counts.raise, fps: 6, loop: false, pose: withGait('raise', raise) },
+    { name: 'nova', frames: counts.nova, fps: 8, loop: false, pose: withGait('nova', nova) },
+    { name: 'buff', frames: counts.buff, fps: 6, loop: false, pose: withGait('buff', buff) },
+    { name: 'zap', frames: counts.zap, fps: 10, loop: false, pose: withGait('zap', zap) },
+    { name: 'slam', frames: counts.slam, fps: 10, loop: false, pose: withGait('slam', slam) },
+    { name: 'curse', frames: counts.curse, fps: 8, loop: false, pose: withGait('curse', curse) },
   ];
   return all.map((a) => ({ ...a, pose: withSecondary(a.name, withGrip(a.name, a.pose)) }));
 }

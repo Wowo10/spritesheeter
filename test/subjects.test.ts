@@ -47,9 +47,10 @@ describe('subjects', () => {
   it('has only the rows that suit it: units never go up, buildings never walk, vehicles never cast', () => {
     const names = (kind: Kind, params?: AnyParams) => built(kind, params, (s) => s.rows(DEFAULT_FRAME_COUNTS).rows.map((r) => r.name));
     const unit = ['idle', 'walk', 'attack', 'cast', 'death', 'channel', 'hit', 'run', 'work', 'carry', 'taunt'];
-    expect(names('humanoid')).toEqual(unit);
+    const spells = ['summon', 'raise', 'nova', 'buff', 'zap', 'slam', 'curse'];
+    expect(names('humanoid')).toEqual([...unit, ...spells]);
     expect(names('beast')).toEqual(unit);
-    expect(names('mounted')).toEqual(unit);
+    expect(names('mounted')).toEqual([...unit, ...spells]);
     expect(names('vehicle')).toEqual(['idle', 'walk', 'attack', 'death', 'channel', 'hit', 'run', 'taunt']);
     expect(names('building')).toEqual(['idle', 'build', 'work', 'hit', 'death']);
     expect(names('landmark')).toEqual(['idle', 'build', 'work', 'hit', 'death']);

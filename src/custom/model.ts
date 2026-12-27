@@ -329,6 +329,13 @@ const ROW_PATTERNS: Record<AnimationName, RegExp[]> = {
   build: [/construct|build|scaffold/i],
   // made from the death clip's last frame, not a clip of its own
   decay: [],
+  summon: [/summon|ground.*cast/i],
+  raise: [/raise(?!.*arm)|resurrect|reviv|conjur/i],
+  nova: [/nova|burst|area|\baoe\b/i],
+  buff: [/(?<!de)buff|heal|bless/i],
+  zap: [/zap|quick.*(cast|spell)/i],
+  slam: [/slam|stomp|quake/i],
+  curse: [/curse|debuff|drain|hex/i],
 };
 
 /** Picks a clip for each sheet row by name; rows with no likely clip get null. */

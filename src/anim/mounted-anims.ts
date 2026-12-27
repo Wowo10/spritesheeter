@@ -63,7 +63,10 @@ function seat(pose: Pose, mount: BeastPose, rider: UnitParams, m: BeastParams, c
   const tip = capePose.joints.capeTip ?? [0, 0, 0];
   joints.cape = [cape[0] - capeLift(rider, m), cape[1], cape[2]];
   joints.capeTip = tip;
-  return { ...pose, joints, hips: [0, 0, 0], load: undefined };
+  // a spell meant for the ground stays up by the saddle rather than inside the mount
+  const low = bodyDims(rider).hipHeight;
+  const fx = pose.fx && { ...pose.fx, pos: [pose.fx.pos[0], Math.max(pose.fx.pos[1], low), pose.fx.pos[2]] as [number, number, number] };
+  return { ...pose, joints, hips: [0, 0, 0], load: undefined, fx };
 }
 
 /** How each sheet row is made: the mount's row under the rider's, seated. */
@@ -90,6 +93,13 @@ const ROWS: Record<Exclude<AnimationName, 'build' | 'decay'>, Row> = {
   work: { mount: 'work', rider: 'idle' },
   carry: { mount: 'carry', rider: 'idle', cape: 'walk' },
   taunt: { mount: 'taunt', rider: 'taunt' },
+  summon: { mount: 'idle', rider: 'summon' },
+  raise: { mount: 'idle', rider: 'raise' },
+  nova: { mount: 'idle', rider: 'nova' },
+  buff: { mount: 'idle', rider: 'buff' },
+  zap: { mount: 'idle', rider: 'zap' },
+  slam: { mount: 'idle', rider: 'slam' },
+  curse: { mount: 'idle', rider: 'curse' },
 };
 
 /** Distance from the mount's back to where a thrown rider lands, beyond its body. */

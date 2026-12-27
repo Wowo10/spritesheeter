@@ -139,6 +139,13 @@ describe('guessing', () => {
       taunt: null,
       build: null,
       decay: null,
+      summon: null,
+      raise: null,
+      nova: null,
+      buff: null,
+      zap: null,
+      slam: null,
+      curse: null,
     });
   });
 

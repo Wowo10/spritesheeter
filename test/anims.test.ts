@@ -448,7 +448,8 @@ describe('taunt', () => {
   const taunt = humanoidAnimations().find((a) => a.name === 'taunt')!;
 
   it('is a one-shot after carry', () => {
-    expect(humanoidAnimations().map((a) => a.name).slice(-2)).toEqual(['carry', 'taunt']);
+    const names = humanoidAnimations().map((a) => a.name);
+    expect(names.indexOf('taunt')).toBe(names.indexOf('carry') + 1);
     expect(taunt.loop).toBe(false);
   });
 

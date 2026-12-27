@@ -6,6 +6,7 @@ import {
   CylinderGeometry,
   Euler,
   ExtrudeGeometry,
+  Float32BufferAttribute,
   IcosahedronGeometry,
   type Material,
   Mesh,
@@ -17,6 +18,7 @@ import {
   TubeGeometry,
   Vector3,
 } from 'three';
+import { keys, type Key } from '../anim/keys';
 import { markSoft } from '../render/decay';
 import { Detail } from '../render/detail';
 import type { MaterialLibrary } from '../render/materials';
@@ -990,8 +992,80 @@ function buildMuzzle(b: PartBuilder, hand: Object3D, at: V3, rot: V3): void {
   }
 }
 
-/** How far each of a broad cape's side panels turns from the one before, in degrees: forward is positive. */
-const CAPE_FOLDS = [26, -12, 34];
+/**
+ * Which way a broad cape's cloth heads along its width, as [position, degrees turned forward]:
+ * the back spans 0 to 1 from the middle to its edge, the side folds 1 to 2.
+ */
+const CAPE_FOLDS: Key<number>[] = [[0, 0], [1, 13], [7 / 6, 26], [1.5, 14], [11 / 6, 48], [2, 48]];
+/** Slices per half of a broad cape. */
+const CAPE_SLICES = 32;
+const CAPE_THICKNESS = 0.035;
+
+/**
+ * A sheet of cloth hanging `length` down from y = 0, rippling out to the sides along CAPE_FOLDS.
+ * One closed mesh with smooth normals, so its shades change gradually instead of panel by panel.
+ * `centre` is the back's whole width, `side` the cloth in each side's folds.
+ */
+function rippledSheet(centre: number, side: number, length: number): BufferGeometry {
+  // half the cross-section, from the middle out: where the cloth is and its heading in radians
+  const half: { x: number; z: number; heading: number }[] = [{ x: 0, z: 0, heading: 0 }];
+  let x = 0;
+  let z = 0;
+  for (let i = 1; i <= CAPE_SLICES; i++) {
+    const at = (2 * i) / CAPE_SLICES;
+    const step = (at <= 1 ? centre / 2 : side) * (2 / CAPE_SLICES);
+    const middle = keys(at - 1 / CAPE_SLICES, CAPE_FOLDS) * DEG;
+    x += step * Math.cos(middle);
+    z += step * Math.sin(middle);
+    half.push({ x, z, heading: keys(at, CAPE_FOLDS) * DEG });
+  }
+  const section = [...half.slice(1).reverse().map((p) => ({ x: -p.x, z: p.z, heading: -p.heading })), ...half];
+
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const index: number[] = [];
+  const vertex = (p: V3, n: V3) => {
+    positions.push(...p);
+    normals.push(...n);
+  };
+  /** Joins the last `pairs` pairs of vertices into a strip. */
+  const strip = (pairs: number, flip: boolean) => {
+    const first = positions.length / 3 - pairs * 2;
+    for (let a = first; a < first + (pairs - 1) * 2; a += 2) {
+      if (flip) index.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
+      else index.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+    }
+  };
+  /** The point of a slice on the front (1) or back (-1) face. */
+  const point = (p: (typeof section)[number], face: number, y: number): V3 => {
+    const d = (face * CAPE_THICKNESS) / 2;
+    return [p.x - d * Math.sin(p.heading), y, p.z + d * Math.cos(p.heading)];
+  };
+  for (const face of [1, -1]) {
+    for (const p of section) {
+      const n: V3 = [-face * Math.sin(p.heading), 0, face * Math.cos(p.heading)];
+      vertex(point(p, face, 0), n);
+      vertex(point(p, face, -length), n);
+    }
+    strip(section.length, face < 0);
+  }
+  // the thin rims: top and bottom, then the two outer edges
+  for (const up of [1, -1]) {
+    const y = up > 0 ? 0 : -length;
+    for (const p of section) for (const face of [1, -1]) vertex(point(p, face, y), [0, up, 0]);
+    strip(section.length, up > 0);
+  }
+  for (const s of [1, -1]) {
+    const p = section[s > 0 ? section.length - 1 : 0];
+    for (const face of [1, -1]) for (const y of [0, -length]) vertex(point(p, face, y), [s * Math.cos(p.heading), 0, s * Math.sin(p.heading)]);
+    strip(2, s < 0);
+  }
+  const geo = new BufferGeometry();
+  geo.setAttribute('position', new Float32BufferAttribute(positions, 3));
+  geo.setAttribute('normal', new Float32BufferAttribute(normals, 3));
+  geo.setIndex(index);
+  return geo;
+}
 
 /**
  * Cape in two hinged segments hung from the upper back; the lower one widens a little.
@@ -1016,27 +1090,8 @@ export function buildCape(
     b.box(tip, ramp, [shoulderWidth * 1.2, lower, 0.035], [0, -lower / 2, 0]);
     return upper;
   }
-  const panel = (parent: Object3D, centre: number, side: number, length: number) => {
-    b.box(parent, ramp, [centre, length, 0.035], [0, -length / 2, 0]);
-    const width = side / CAPE_FOLDS.length;
-    for (const s of [1, -1]) {
-      // each side is a chain of narrow panels, every hinge turning the next one's outer edge
-      // forward (or, for a negative angle, back), so the cape ripples out to the sides
-      let host = parent;
-      let edge = (s * centre) / 2;
-      for (const angle of CAPE_FOLDS) {
-        const hinge = new Object3D();
-        hinge.position.x = edge;
-        hinge.rotation.y = (-s * angle * Math.PI) / 180;
-        host.add(hinge);
-        b.box(hinge, ramp, [width, length, 0.035], [(s * width) / 2, -length / 2, 0]);
-        host = hinge;
-        edge = s * width;
-      }
-    }
-  };
-  panel(cape, shoulderWidth * 0.95, shoulderWidth * 0.45, upper);
-  panel(tip, shoulderWidth * 1.05, shoulderWidth * 0.6, lower);
+  b.mesh(cape, rippledSheet(shoulderWidth * 0.95, shoulderWidth * 0.45, upper), ramp);
+  b.mesh(tip, rippledSheet(shoulderWidth * 1.05, shoulderWidth * 0.6, lower), ramp);
   return upper;
 }
 

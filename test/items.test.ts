@@ -1,4 +1,4 @@
-import { Box3, Mesh, type Object3D } from 'three';
+import { Box3, Mesh, Vector3, type Object3D } from 'three';
 import { describe, expect, it } from 'vitest';
 import { MaterialLibrary } from '../src/render/materials';
 import { buildHumanoid, disposeHumanoid } from '../src/unit/humanoid';
@@ -264,6 +264,27 @@ describe('bodies', () => {
     expect(u.extraArms.length).toBe(6);
     applyPose(u, humanoidAnimations().find((a) => a.name === 'attack')!.pose(0.5, p, u.hipHeight));
     expect(u.extraArms[1].dst.rotation.x).toBeCloseTo(u.joints.elbowL.rotation.x);
+    disposeHumanoid(u);
+  });
+});
+
+describe('broad cape', () => {
+  it('is smooth cloth whose triangles all face the way their normals point', () => {
+    const u = buildHumanoid({ ...PRESETS.mage, cape: 'broad' }, mats);
+    for (const joint of [u.joints.cape, u.joints.capeTip]) {
+      const sheet = joint.children.find((c) => c instanceof Mesh) as Mesh;
+      const pos = sheet.geometry.getAttribute('position');
+      const normal = sheet.geometry.getAttribute('normal');
+      const index = sheet.geometry.getIndex()!;
+      const at = (i: number) => new Vector3().fromBufferAttribute(pos, index.getX(i));
+      for (let i = 0; i < index.count; i += 3) {
+        const [a, b, c] = [at(i), at(i + 1), at(i + 2)];
+        const face = b.sub(a).cross(c.sub(a)).normalize();
+        for (const k of [0, 1, 2]) {
+          expect(face.dot(new Vector3().fromBufferAttribute(normal, index.getX(i + k)))).toBeGreaterThan(0.95);
+        }
+      }
+    }
     disposeHumanoid(u);
   });
 });
